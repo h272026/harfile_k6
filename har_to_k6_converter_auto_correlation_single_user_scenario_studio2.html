@@ -1,0 +1,3318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HAR to k6 Converter — Auto-Correlation &amp; Single-User Scenario Studio</title>
+  <style>
+    :root {
+      --bg-app: #0b0f19;
+      --bg-panel: #111827;
+      --bg-elevated: #182235;
+      --bg-input: #0f1624;
+      --bg-code: #0a0e17;
+      --border: #233047;
+      --border-strong: #334563;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+      --accent-soft: rgba(124, 58, 237, 0.16);
+      --accent-text: #c4b5fd;
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --rose: #f43f5e;
+      --rose-soft: rgba(244, 63, 94, 0.14);
+      --sky: #38bdf8;
+      --sky-soft: rgba(56, 189, 248, 0.14);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #26344d; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4f73; }
+
+    /* App Shell */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      max-width: 1680px;
+      margin: 0 auto;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+      flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(124, 58, 237, 0.4);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: #22304a;
+      border-color: var(--border-strong);
+    }
+
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(124, 58, 237, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-secondary);
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    /* Upload Strip */
+    .upload-strip {
+      margin: 14px 20px 0;
+      padding: 12px 16px;
+      background: var(--bg-panel);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      transition: border-color 0.18s, background 0.18s;
+    }
+
+    .upload-strip.dragover {
+      border-color: var(--accent);
+      background: rgba(124, 58, 237, 0.1);
+    }
+
+    .upload-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .upload-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .file-meta-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .file-meta-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .stats-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .pill-purple { background: var(--accent-soft); color: var(--accent-text); border-color: rgba(124, 58, 237, 0.3); }
+    .pill-green { background: var(--emerald-soft); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
+    .pill-amber { background: var(--amber-soft); color: #fcd34d; border-color: rgba(245, 158, 11, 0.3); }
+    .pill-sky { background: var(--sky-soft); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.3); }
+    .pill-rose { background: var(--rose-soft); color: #fda4af; border-color: rgba(244, 63, 94, 0.3); }
+    .pill-muted { background: var(--bg-elevated); color: var(--text-secondary); border-color: var(--border); }
+
+    /* Main Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+      gap: 14px;
+      padding: 14px 20px 20px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    @media (max-width: 1020px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .topbar { padding: 10px 14px; }
+      .upload-strip { margin: 12px 14px 0; }
+      .workspace { padding: 12px 14px 20px; }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      min-height: 540px;
+      max-height: calc(100vh - 178px);
+      overflow: hidden;
+    }
+
+    @media (max-width: 1020px) {
+      .panel {
+        max-height: none;
+        min-height: 420px;
+      }
+    }
+
+    /* Tabs */
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 22, 36, 0.6);
+      padding: 0 8px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      padding: 11px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-count {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+    }
+
+    .tab-btn.active .tab-count {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .panel-body {
+      padding: 14px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    /* Form Controls */
+    .section-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-group.full { grid-column: 1 / -1; }
+
+    label.field-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(35, 48, 71, 0.5);
+    }
+
+    .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .toggle-row:first-child { padding-top: 0; }
+
+    .toggle-label-wrap { min-width: 0; }
+    .toggle-title { font-size: 12.5px; font-weight: 500; color: var(--text-primary); }
+    .toggle-desc { font-size: 11px; color: var(--text-muted); }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 34px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #27344c;
+      border-radius: 99px;
+      transition: background 0.18s;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 13px;
+      width: 13px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.18s;
+    }
+
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider:before { transform: translateX(15px); }
+
+    /* Correlation Cards */
+    .corr-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 11px;
+      margin-bottom: 9px;
+      transition: border-color 0.15s, opacity 0.15s;
+    }
+
+    .corr-card.disabled { opacity: 0.52; }
+    .corr-card:hover { border-color: var(--border-strong); }
+
+    .corr-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+
+    .corr-var-input {
+      font-family: var(--font-mono) !important;
+      font-size: 12px !important;
+      font-weight: 600;
+      color: var(--accent-text) !important;
+      padding: 4px 7px !important;
+      max-width: 175px;
+    }
+
+    .corr-meta {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .corr-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: rgba(10, 14, 23, 0.85);
+      border: 1px solid rgba(35, 48, 71, 0.8);
+      border-radius: 4px;
+      padding: 3px 6px;
+      color: #cbd5e1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .corr-flow {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+
+    /* Requests List */
+    .req-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 9px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      margin-bottom: 7px;
+      transition: border-color 0.15s, opacity 0.15s;
+    }
+
+    .req-item.excluded { opacity: 0.45; }
+    .req-item:hover { border-color: var(--border-strong); }
+
+    .req-check {
+      margin-top: 3px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .req-content { min-width: 0; flex: 1; }
+
+    .req-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .method-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .m-GET { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .m-POST { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .m-PUT, .m-PATCH { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .m-DELETE { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
+    .m-OTHER { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+    .status-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .req-url {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-primary);
+      word-break: break-all;
+      margin-top: 3px;
+    }
+
+    .req-tx-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 5px;
+    }
+
+    .req-tx-input {
+      font-family: var(--font-mono) !important;
+      font-size: 11px !important;
+      padding: 3px 7px !important;
+      color: #7dd3fc !important;
+      background: rgba(10, 14, 23, 0.85) !important;
+      border-color: rgba(56, 189, 248, 0.28) !important;
+      max-width: 240px;
+    }
+
+    .req-tags {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 5px;
+    }
+
+    .mini-tag {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+    }
+
+    /* Code Output Panel */
+    .code-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 22, 36, 0.7);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .code-toolbar-left, .code-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filename-input {
+      width: 195px !important;
+      font-family: var(--font-mono) !important;
+      font-size: 12px !important;
+      padding: 5px 8px !important;
+    }
+
+    .run-hint {
+      padding: 8px 14px;
+      background: rgba(124, 58, 237, 0.08);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .run-cmd {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #e2e8f0;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+
+    .code-viewer-wrap {
+      flex: 1;
+      overflow: auto;
+      background: var(--bg-code);
+      position: relative;
+    }
+
+    .code-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      line-height: 1.55;
+    }
+
+    .code-table td {
+      padding: 0 12px;
+      vertical-align: top;
+    }
+
+    .code-ln {
+      width: 44px;
+      min-width: 44px;
+      text-align: right;
+      color: #475569;
+      user-select: none;
+      border-right: 1px solid #172033;
+      padding-right: 10px !important;
+    }
+
+    .code-src {
+      white-space: pre;
+      color: #e2e8f0;
+    }
+
+    .code-viewer-wrap.wrap-lines .code-src {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .code-row-corr {
+      background: rgba(124, 58, 237, 0.11);
+    }
+
+    /* Syntax Highlighting */
+    .tok-kw { color: #c084fc; }
+    .tok-str { color: #86efac; }
+    .tok-num { color: #fbbf24; }
+    .tok-com { color: #64748b; font-style: italic; }
+    .tok-fn { color: #38bdf8; }
+    .tok-var { color: #f472b6; font-weight: 600; }
+
+    /* Domain Chips */
+    .domain-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .domain-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      background: var(--bg-panel);
+      border: 1px solid rgba(35, 48, 71, 0.7);
+    }
+
+    .domain-row label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 480px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title { font-size: 15px; font-weight: 700; }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 80;
+    }
+
+    .toast {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: fadeUp 0.18s ease-out;
+    }
+
+    .toast.success { border-left: 3px solid var(--emerald); }
+    .toast.error { border-left: 3px solid var(--rose); }
+    .toast.info { border-left: 3px solid var(--sky); }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+    }
+
+    .search-bar {
+      margin-bottom: 10px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">k6</div>
+        <div>
+          <div class="brand-title">HAR &rarr; k6 Converter Studio</div>
+          <div class="brand-sub">Auto-Correlation &bull; Single-User Scenario &bull; 100% Client-Side Offline</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <input type="file" id="harFileInput" class="hidden-input" accept=".har,.json,application/json" />
+        <button class="btn" id="btnUploadHar" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Upload .har
+        </button>
+        <button class="btn" id="btnLoadSample" type="button">Load Sample HAR</button>
+        <button class="btn" id="btnCopyScript" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copy Script
+        </button>
+        <button class="btn btn-primary" id="btnDownloadScript" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download k6 Script (.js)
+        </button>
+      </div>
+    </header>
+
+    <!-- Drag & Drop / File Summary Strip -->
+    <section class="upload-strip" id="dropZone">
+      <div class="upload-left">
+        <div class="upload-icon-box">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+        </div>
+        <div style="min-width:0;">
+          <div class="file-meta-title">
+            <span id="loadedFileName">sample_ecommerce_checkout.har</span>
+            <span class="pill pill-amber" id="sampleBadge">Sample HAR Loaded</span>
+          </div>
+          <div class="file-meta-sub" id="loadedFileSub">
+            Drag &amp; drop any Chrome / Edge / Firefox / Playwright <code>.har</code> file here &mdash; processed 100% locally in your browser.
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-pills">
+        <span class="pill pill-sky" id="statRequests">0 / 0 Requests</span>
+        <span class="pill pill-purple" id="statCorrelations">0 Correlations</span>
+        <span class="pill pill-green" id="statSyntax">Syntax Valid &#10003;</span>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left Inspector Panel -->
+      <section class="panel">
+        <nav class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-tab="correlations" type="button">
+            Correlations <span class="tab-count" id="tabCountCorr">0</span>
+          </button>
+          <button class="tab-btn" data-tab="requests" type="button">
+            Requests <span class="tab-count" id="tabCountReq">0</span>
+          </button>
+          <button class="tab-btn" data-tab="config" type="button">
+            Scenario &amp; Options
+          </button>
+        </nav>
+
+        <!-- Tab 1: Correlations -->
+        <div class="panel-body" id="tab-correlations">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <span style="font-size:12px;color:var(--text-secondary);">
+              Dynamic values extracted from responses &amp; injected into later requests.
+            </span>
+            <button class="btn btn-sm" id="btnAddCustomRule" type="button">+ Custom Rule</button>
+          </div>
+          <div id="correlationsList"></div>
+        </div>
+
+        <!-- Tab 2: Requests -->
+        <div class="panel-body" id="tab-requests" style="display:none;">
+          <div class="search-bar">
+            <input type="text" id="reqSearchInput" placeholder="Filter requests by URL, method, or status..." />
+            <button class="btn btn-sm" id="btnSelectAllReqs" type="button">All</button>
+            <button class="btn btn-sm" id="btnResetReqs" type="button">Auto</button>
+          </div>
+          <div id="requestsList"></div>
+        </div>
+
+        <!-- Tab 3: Scenario & Options -->
+        <div class="panel-body" id="tab-config" style="display:none;">
+          <!-- Single User Scenario Card -->
+          <div class="section-card">
+            <div class="section-title">
+              <span>Single-User Scenario Declaration</span>
+              <span class="pill pill-purple" style="font-size:10px;">per-vu-iterations</span>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="field-label" for="cfgScenarioName">Scenario Key</label>
+                <input type="text" id="cfgScenarioName" value="single_user" />
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="cfgExecutor">Executor</label>
+                <select id="cfgExecutor">
+                  <option value="per-vu-iterations" selected>per-vu-iterations (Single User)</option>
+                  <option value="shared-iterations">shared-iterations</option>
+                  <option value="constant-vus">constant-vus</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="cfgVus">VUs (Virtual Users)</label>
+                <input type="number" id="cfgVus" value="1" min="1" max="10000" />
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="cfgIterations">Iterations</label>
+                <input type="number" id="cfgIterations" value="1" min="1" max="10000" />
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="cfgMaxDuration">Max Duration</label>
+                <input type="text" id="cfgMaxDuration" value="5m" />
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="cfgThresholds">Thresholds</label>
+                <select id="cfgThresholds">
+                  <option value="standard" selected>Standard (p95 &lt; 2s, fail &lt; 1%)</option>
+                  <option value="strict">Strict (p95 &lt; 1s, fail == 0%)</option>
+                  <option value="none">None</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Conversion & Correlation Factors -->
+          <div class="section-card">
+            <div class="section-title"><span>Correlation &amp; Script Factors</span></div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Auto-Correlation Engine</div>
+                <div class="toggle-desc">JSON, Set-Cookie, Headers, Redirects &amp; HTML hidden/meta tokens</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgAutoCorr" checked /><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Parameterize Primary BASE_URL</div>
+                <div class="toggle-desc">Uses <code>__ENV.BASE_URL || 'https://...'</code></div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgBaseUrl" checked /><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Group by Page / Transaction</div>
+                <div class="toggle-desc">Wraps steps in k6 <code>group('...', () =&gt; {})</code></div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgGroups" checked /><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Per-Request Transaction Trends</div>
+                <div class="toggle-desc">Init-time <code>new Trend(txName, true)</code> &mdash; zero load overhead</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgTxTrends" checked /><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Transaction Success/Failure Only</div>
+                <div class="toggle-desc">Prints only <code>SUCCESS</code>/<code>FAILURE</code> per transaction via <code>handleSummary</code> (no status/regex spam)</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgTxOnlySummary" checked /><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Transaction Pass/Fail Checks</div>
+                <div class="toggle-desc">Evaluates status &amp; extracted vars into a single transaction check</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgChecks" checked /><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Cookie Handling Strategy</div>
+                <div class="toggle-desc">How pre-existing vs Set-Cookie values are sent</div>
+              </div>
+              <select id="cfgCookieMode" style="width:155px;">
+                <option value="smart" selected>Smart Cookie Jar</option>
+                <option value="jar">k6 Jar Only</option>
+                <option value="explicit">Explicit Header</option>
+              </select>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Think Time (<code>sleep</code>)</div>
+                <div class="toggle-desc">Preserve recorded pauses between user actions</div>
+              </div>
+              <select id="cfgThinkTime" style="width:155px;">
+                <option value="recorded" selected>Recorded (clamped 1-5s)</option>
+                <option value="fixed1">Fixed 1s per step</option>
+                <option value="none">Disabled (0s)</option>
+              </select>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Skip TLS Verification</div>
+                <div class="toggle-desc">Sets <code>insecureSkipTLSVerify: true</code> for staging certs</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgSkipTls" /><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <!-- Noise Filters -->
+          <div class="section-card">
+            <div class="section-title"><span>Request Noise Filters</span></div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Exclude Static Assets</div>
+                <div class="toggle-desc">.css, .js, images, fonts, .map, media files</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgFilterStatic" checked /><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Exclude Analytics &amp; Trackers</div>
+                <div class="toggle-desc">Google Analytics, Tag Manager, Sentry, Hotjar, etc.</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgFilterAnalytics" checked /><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-label-wrap">
+                <div class="toggle-title">Exclude CORS Preflight (OPTIONS)</div>
+                <div class="toggle-desc">k6 is not bound by browser CORS preflight checks</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgFilterOptions" checked /><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <!-- Host Filter -->
+          <div class="section-card">
+            <div class="section-title">
+              <span>Target Domains</span>
+              <span id="domainCountLabel" style="font-size:11px;color:var(--text-muted);">0 hosts</span>
+            </div>
+            <div class="domain-list" id="domainFilterList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Script Output Panel -->
+      <section class="panel">
+        <div class="code-toolbar">
+          <div class="code-toolbar-left">
+            <input type="text" id="outputFilename" class="filename-input" value="sample_ecommerce_checkout_k6.js" aria-label="Output filename" />
+            <span class="pill pill-muted" id="codeLineCount">0 lines</span>
+          </div>
+          <div class="code-toolbar-right">
+            <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
+              <input type="checkbox" id="cfgWrapLines" style="accent-color:var(--accent);" /> Wrap
+            </label>
+            <button class="btn btn-sm" id="btnCopyInline" type="button">Copy</button>
+            <button class="btn btn-sm btn-primary" id="btnDownloadInline" type="button">Download .js</button>
+          </div>
+        </div>
+
+        <div class="run-hint">
+          <span>Ready to execute locally with k6:</span>
+          <span class="run-cmd" id="runCmdText">k6 run sample_ecommerce_checkout_k6.js</span>
+        </div>
+
+        <div class="code-viewer-wrap" id="codeViewerWrap">
+          <table class="code-table" id="codeTable"><tbody></tbody></table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Custom Correlation Rule Modal -->
+  <div class="modal-backdrop" id="customRuleModal" role="dialog" aria-modal="true" aria-labelledby="customRuleTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="customRuleTitle">Add Custom Correlation Rule</div>
+        <button class="btn btn-ghost btn-sm" id="btnCloseModal" type="button">&#10005;</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="field-label" for="crVarName">Variable Name (valid JS identifier)</label>
+          <input type="text" id="crVarName" placeholder="e.g. customSessionToken" />
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="crSourceStep">Extract From Request #</label>
+          <select id="crSourceStep"></select>
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="crSourceType">Extractor Type</label>
+          <select id="crSourceType">
+            <option value="json">JSON Path (e.g. data.token)</option>
+            <option value="header">Response Header (e.g. X-Auth-Token)</option>
+            <option value="cookie">Set-Cookie Name</option>
+            <option value="regex">Body Regex (Group 1)</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="field-label" for="crExpression">Path / Header / Cookie / Regex Pattern</label>
+          <input type="text" id="crExpression" placeholder="e.g. data.accessToken or token=([a-zA-Z0-9_-]+)" />
+        </div>
+        <div class="form-group full">
+          <label class="field-label" for="crSampleValue">Recorded Value to Replace in Later Requests</label>
+          <input type="text" id="crSampleValue" placeholder="Exact literal value from the HAR to replace" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelModal" type="button">Cancel</button>
+        <button class="btn btn-primary" id="btnSaveCustomRule" type="button">Add Correlation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. CONSTANTS & FILTER DEFINITIONS
+         ===================================================================== */
+      const STATIC_EXT_RE = /\.(css|js|mjs|cjs|map|png|jpe?g|gif|webp|avif|svg|ico|bmp|woff2?|ttf|eot|otf|mp4|webm|ogg|mp3|wav|pdf|zip)(\?|#|$)/i;
+
+      const ANALYTICS_DOMAINS = [
+        'google-analytics.com', 'googletagmanager.com', 'doubleclick.net',
+        'googlesyndication.com', 'googleadservices.com', 'facebook.net',
+        'connect.facebook.net', 'analytics.tiktok.com', 'hotjar.com',
+        'hotjar.io', 'segment.io', 'api.segment.io', 'sentry.io',
+        'browser-intake-datadoghq.com', 'clarity.ms', 'newrelic.com',
+        'bam.nr-data.net', 'mixpanel.com', 'amplitude.com', 'fullstory.com',
+        'intercom.io', 'optimizely.com', 'launchdarkly.com', 'heap.io'
+      ];
+
+      const STRIP_HEADERS = new Set([
+        'host', 'content-length', 'connection', 'keep-alive', 'transfer-encoding',
+        'upgrade', 'proxy-connection', 'te', 'accept-encoding', 'sec-fetch-dest',
+        'sec-fetch-mode', 'sec-fetch-site', 'sec-fetch-user', 'sec-ch-ua',
+        'sec-ch-ua-mobile', 'sec-ch-ua-platform', 'upgrade-insecure-requests',
+        'priority', 'pragma', 'cache-control'
+      ]);
+
+      const IGNORE_VALUES = new Set([
+        'true', 'false', 'null', 'undefined', 'none', 'nan', 'ok', 'success',
+        'error', 'failed', 'active', 'inactive', 'pending', 'completed', 'open',
+        'closed', 'enabled', 'disabled', 'default', 'public', 'private', 'guest',
+        'user', 'admin', 'root', 'index', 'home', 'login', 'logout', 'signin',
+        'signup', 'register', 'search', 'submit', 'cancel', 'delete', 'update',
+        'create', 'read', 'write', 'text', 'html', 'json', 'xml', 'utf-8',
+        'utf8', 'gzip', 'deflate', 'br', 'bearer', 'basic', 'https', 'http',
+        'get', 'post', 'put', 'patch', 'options', 'head', 'application/json',
+        'text/html', 'text/plain', 'en-us', 'en', 'usd', 'eur', 'inr', 'gbp',
+        'standard', 'express', 'card', 'cash', 'web', 'mobile', 'desktop'
+      ]);
+
+      const HIGH_PRIORITY_KEY_RE = /(token|csrf|xsrf|jwt|auth|session|sid|nonce|state|code|ticket|secret|signature|sig|viewstate|eventvalidation|verification|cursor|etag|hash|apikey|api_key)/i;
+      const ENTITY_ID_KEY_RE = /(^id$|_id$|Id$|uuid|guid|order|cart|checkout|basket|account|customer|user|item|product|invoice|payment|transaction|tx|booking|reservation|ref|reference|correlation|request_id|trace)/i;
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const JWT_RE = /^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/;
+
+      /* =====================================================================
+         2. APPLICATION STATE
+         ===================================================================== */
+      const state = {
+        fileName: 'sample_ecommerce_checkout.har',
+        isSample: true,
+        rawHar: null,
+        parsedEntries: [],       // Normalized HAR entries
+        includedIds: new Set(),  // User-selected entry indices (after auto-filter)
+        manualOverrides: new Map(), // idx -> boolean
+        txNameOverrides: new Map(), // entryId -> custom transaction name
+        domains: new Map(),      // host -> { count, enabled }
+        correlations: [],        // Auto-detected + custom correlation rules
+        customCorrelations: [],  // User-added custom rules
+        generatedScript: '',
+        syntaxValid: true,
+        syntaxError: '',
+        activeTab: 'correlations',
+        reqSearch: '',
+        config: {
+          scenarioName: 'single_user',
+          executor: 'per-vu-iterations',
+          vus: 1,
+          iterations: 1,
+          maxDuration: '5m',
+          thresholds: 'standard',
+          autoCorr: true,
+          baseUrl: true,
+          groups: true,
+          txTrends: true,
+          txOnlySummary: true,
+          checks: true,
+          cookieMode: 'smart',
+          thinkTime: 'recorded',
+          skipTls: false,
+          filterStatic: true,
+          filterAnalytics: true,
+          filterOptions: true,
+          wrapLines: false
+        }
+      };
+
+      /* =====================================================================
+         3. UTILITIES
+         ===================================================================== */
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'toast ' + type;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s';
+          setTimeout(() => el.remove(), 220);
+        }, 2800);
+      }
+
+      function decodeBase64Utf8(b64) {
+        try {
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function shannonEntropy(str) {
+        if (!str || str.length < 4) return 0;
+        const counts = {};
+        for (let i = 0; i < str.length; i++) {
+          counts[str[i]] = (counts[str[i]] || 0) + 1;
+        }
+        let ent = 0;
+        const len = str.length;
+        for (const k in counts) {
+          const p = counts[k] / len;
+          ent -= p * Math.log2(p);
+        }
+        return ent;
+      }
+
+      function sanitizeVarName(raw, usedSet) {
+        let name = String(raw || 'dynamicVal')
+          .replace(/^[^a-zA-Z_$]+/, '')
+          .replace(/[^a-zA-Z0-9_$]+([a-zA-Z0-9])/g, (_, c) => c.toUpperCase())
+          .replace(/[^a-zA-Z0-9_$]/g, '');
+        if (!name || /^\d/.test(name)) name = 'val_' + name;
+        if (['default', 'class', 'function', 'var', 'let', 'const', 'return', 'import', 'export', 'delete', 'new', 'in', 'of', 'for', 'if', 'else'].includes(name)) {
+          name = name + 'Val';
+        }
+        if (name.length > 28) name = name.slice(0, 28);
+        let candidate = name;
+        let counter = 2;
+        while (usedSet.has(candidate)) {
+          candidate = name + '_' + counter++;
+        }
+        usedSet.add(candidate);
+        return candidate;
+      }
+
+      function buildTransactionName(entry, stepNum, usedSet) {
+        const override = state.txNameOverrides.get(entry.id);
+        let raw;
+        if (override && override.trim()) {
+          raw = override.trim();
+        } else {
+          const segs = (entry.pathname || '/')
+            .split('/')
+            .filter(s => s && !/^v\d+$/i.test(s) && !/^api$/i.test(s) && !UUID_RE.test(s) && !/^\d+$/.test(s) && !/^(ord|usr|cart|prod|item|tx|id)[_-]/i.test(s));
+          const tail = segs.slice(-2).join('_') || 'root';
+          const prefix = 'T' + String(stepNum).padStart(2, '0') + '_' + entry.method + '_';
+          raw = prefix + tail;
+        }
+        let clean = raw
+          .replace(/[^a-zA-Z0-9_]+/g, '_')
+          .replace(/_+/g, '_')
+          .replace(/^_|_$/g, '');
+        if (!clean || /^\d/.test(clean)) clean = 'T' + String(stepNum).padStart(2, '0') + '_' + clean;
+        if (clean.length > 48) clean = clean.slice(0, 48).replace(/_$/, '');
+        let candidate = clean;
+        let suffix = 2;
+        while (usedSet.has(candidate)) {
+          candidate = clean + '_' + suffix++;
+        }
+        usedSet.add(candidate);
+        return candidate;
+      }
+
+      function escapeJsString(str) {
+        return JSON.stringify(String(str));
+      }
+
+      function escapeTemplateLiteral(str) {
+        return String(str)
+          .replace(/\\/g, '\\\\')
+          .replace(/`/g, '\\`')
+          .replace(/\$\{/g, '\\${');
+      }
+
+      function escapeRegex(str) {
+        return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function safeParseUrl(urlStr) {
+        try {
+          return new URL(urlStr);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function isAnalyticsHost(host) {
+        const h = (host || '').toLowerCase();
+        return ANALYTICS_DOMAINS.some(d => h === d || h.endsWith('.' + d));
+      }
+
+      function isStaticEntry(entry) {
+        if (STATIC_EXT_RE.test(entry.pathname || '')) return true;
+        const mime = (entry.responseMime || '').toLowerCase();
+        if (
+          mime.startsWith('image/') ||
+          mime.startsWith('font/') ||
+          mime.startsWith('audio/') ||
+          mime.startsWith('video/') ||
+          mime.includes('text/css') ||
+          mime.includes('javascript') ||
+          mime.includes('application/font') ||
+          mime.includes('application/wasm')
+        ) {
+          return true;
+        }
+        return false;
+      }
+
+      /* =====================================================================
+         4. HAR PARSER & NORMALIZER
+         ===================================================================== */
+      function parseHar(harObj) {
+        if (!harObj || !harObj.log || !Array.isArray(harObj.log.entries)) {
+          throw new Error('Invalid HAR format: missing log.entries array.');
+        }
+
+        const pageTitles = new Map();
+        if (Array.isArray(harObj.log.pages)) {
+          harObj.log.pages.forEach((p, idx) => {
+            if (p && p.id) {
+              pageTitles.set(p.id, p.title || ('Page ' + (idx + 1)));
+            }
+          });
+        }
+
+        const normalized = [];
+        const domainCounts = new Map();
+
+        harObj.log.entries.forEach((raw, idx) => {
+          if (!raw || !raw.request || !raw.request.url) return;
+          const urlObj = safeParseUrl(raw.request.url);
+          if (!urlObj || (urlObj.protocol !== 'http:' && urlObj.protocol !== 'https:')) return;
+
+          const method = (raw.request.method || 'GET').toUpperCase();
+          const status = raw.response && typeof raw.response.status === 'number' ? raw.response.status : 0;
+
+          // Request headers
+          const reqHeaders = [];
+          (raw.request.headers || []).forEach(h => {
+            if (!h || !h.name) return;
+            if (h.name.startsWith(':')) return; // HTTP/2 pseudo-header
+            reqHeaders.push({ name: h.name, value: h.value || '' });
+          });
+
+          // Request cookies (from har cookies array or Cookie header)
+          const reqCookies = [];
+          if (Array.isArray(raw.request.cookies) && raw.request.cookies.length > 0) {
+            raw.request.cookies.forEach(c => {
+              if (c && c.name) reqCookies.push({ name: c.name, value: c.value || '' });
+            });
+          } else {
+            const cookieHdr = reqHeaders.find(h => h.name.toLowerCase() === 'cookie');
+            if (cookieHdr && cookieHdr.value) {
+              cookieHdr.value.split(';').forEach(part => {
+                const eq = part.indexOf('=');
+                if (eq > 0) {
+                  reqCookies.push({
+                    name: part.slice(0, eq).trim(),
+                    value: part.slice(eq + 1).trim()
+                  });
+                }
+              });
+            }
+          }
+
+          // Request body
+          let postData = null;
+          if (raw.request.postData) {
+            const pd = raw.request.postData;
+            postData = {
+              mimeType: (pd.mimeType || '').split(';')[0].trim().toLowerCase(),
+              fullMimeType: pd.mimeType || '',
+              text: typeof pd.text === 'string' ? pd.text : '',
+              params: Array.isArray(pd.params) ? pd.params : []
+            };
+          }
+
+          // Response headers & Set-Cookie
+          const resHeaders = [];
+          const setCookies = [];
+          (raw.response && raw.response.headers ? raw.response.headers : []).forEach(h => {
+            if (!h || !h.name) return;
+            resHeaders.push({ name: h.name, value: h.value || '' });
+            if (h.name.toLowerCase() === 'set-cookie') {
+              const firstSeg = (h.value || '').split(';')[0];
+              const eq = firstSeg.indexOf('=');
+              if (eq > 0) {
+                setCookies.push({
+                  name: firstSeg.slice(0, eq).trim(),
+                  value: firstSeg.slice(eq + 1).trim()
+                });
+              }
+            }
+          });
+
+          if (raw.response && Array.isArray(raw.response.cookies)) {
+            raw.response.cookies.forEach(c => {
+              if (c && c.name && !setCookies.some(sc => sc.name === c.name)) {
+                setCookies.push({ name: c.name, value: c.value || '' });
+              }
+            });
+          }
+
+          // Response text (handle base64)
+          let resText = '';
+          const content = raw.response && raw.response.content ? raw.response.content : null;
+          if (content && typeof content.text === 'string') {
+            resText = content.encoding === 'base64' ? decodeBase64Utf8(content.text) : content.text;
+          }
+          const resMime = (content && content.mimeType ? content.mimeType : '').split(';')[0].trim().toLowerCase();
+
+          const startedMs = raw.startedDateTime ? Date.parse(raw.startedDateTime) : NaN;
+          const timeMs = typeof raw.time === 'number' ? raw.time : 0;
+
+          const host = urlObj.host;
+          domainCounts.set(host, (domainCounts.get(host) || 0) + 1);
+
+          normalized.push({
+            id: idx,
+            method,
+            url: raw.request.url,
+            origin: urlObj.origin,
+            host,
+            pathname: urlObj.pathname,
+            search: urlObj.search,
+            queryParams: Array.from(urlObj.searchParams.entries()).map(([name, value]) => ({ name, value })),
+            reqHeaders,
+            reqCookies,
+            postData,
+            status,
+            resHeaders,
+            setCookies,
+            resText,
+            responseMime: resMime,
+            pageref: raw.pageref || '',
+            pageTitle: pageTitles.get(raw.pageref) || '',
+            startedMs: isNaN(startedMs) ? idx * 1000 : startedMs,
+            timeMs
+          });
+        });
+
+        return { normalized, domainCounts };
+      }
+
+      /* =====================================================================
+         5. FILTERING LOGIC
+         ===================================================================== */
+      function computeIncludedEntries() {
+        const included = new Set();
+        state.parsedEntries.forEach(e => {
+          if (state.manualOverrides.has(e.id)) {
+            if (state.manualOverrides.get(e.id)) included.add(e.id);
+            return;
+          }
+          const dom = state.domains.get(e.host);
+          if (dom && !dom.enabled) return;
+          if (e.status === 0) return; // aborted/failed browser request
+          if (state.config.filterOptions && e.method === 'OPTIONS') return;
+          if (state.config.filterAnalytics && isAnalyticsHost(e.host)) return;
+          if (state.config.filterStatic && isStaticEntry(e)) return;
+          included.add(e.id);
+        });
+        state.includedIds = included;
+        return state.parsedEntries.filter(e => included.has(e.id));
+      }
+
+      /* =====================================================================
+         6. MULTI-LAYER AUTO-CORRELATION ENGINE
+         ===================================================================== */
+      function isCandidateValueValid(val, keyName, sourceType) {
+        if (typeof val !== 'string' && typeof val !== 'number') return false;
+        const s = String(val).trim();
+        if (!s || s.length > 4096) return false;
+        const lower = s.toLowerCase();
+        if (IGNORE_VALUES.has(lower)) return false;
+
+        // Always accept JWTs & UUIDs
+        if (JWT_RE.test(s) || UUID_RE.test(s)) return true;
+
+        // Key-based acceptance
+        const isHighKey = HIGH_PRIORITY_KEY_RE.test(keyName || '');
+        const isEntityKey = ENTITY_ID_KEY_RE.test(keyName || '');
+
+        if (isHighKey && s.length >= 4) return true;
+        if (sourceType === 'html_input' || sourceType === 'html_meta') return s.length >= 6;
+        if (sourceType === 'redirect_param') return s.length >= 4;
+        if (sourceType === 'cookie') return s.length >= 6;
+
+        // Entity IDs (numeric or alphanumeric like ord_8921 or 482910)
+        if (isEntityKey) {
+          if (/^\d{3,}$/.test(s)) return true;
+          if (s.length >= 4 && /[0-9]/.test(s)) return true;
+        }
+
+        // High-entropy dynamic strings (base64, hex, random tokens)
+        if (s.length >= 12 && !/\s/.test(s) && shannonEntropy(s) >= 3.2) {
+          // Avoid pure URLs or file paths unless they look like tokens
+          if (!/^https?:\/\//i.test(s) && !s.startsWith('/')) return true;
+        }
+
+        return false;
+      }
+
+      function computeConfidence(val, keyName, sourceType) {
+        if (JWT_RE.test(val) || UUID_RE.test(val) || HIGH_PRIORITY_KEY_RE.test(keyName || '') || sourceType === 'html_input' || sourceType === 'html_meta' || sourceType === 'redirect_param') {
+          return 'Critical';
+        }
+        if (ENTITY_ID_KEY_RE.test(keyName || '') || sourceType === 'cookie' || sourceType === 'header') {
+          return 'High';
+        }
+        return 'Medium';
+      }
+
+      function extractCandidatesFromResponse(entry, stepIndex) {
+        const candidates = [];
+        const seenInStep = new Set();
+
+        function pushCandidate(cand) {
+          const val = String(cand.value);
+          if (!isCandidateValueValid(val, cand.keyHint, cand.sourceType)) return;
+          const dedupKey = cand.sourceType + '::' + val;
+          if (seenInStep.has(dedupKey)) return;
+          seenInStep.add(dedupKey);
+          candidates.push({
+            ...cand,
+            value: val,
+            sourceEntryId: entry.id,
+            sourceStep: stepIndex,
+            confidence: computeConfidence(val, cand.keyHint, cand.sourceType)
+          });
+        }
+
+        // 1. Set-Cookie headers
+        entry.setCookies.forEach(c => {
+          if (!c.value) return;
+          pushCandidate({
+            sourceType: 'cookie',
+            keyHint: c.name,
+            extractorExpr: c.name,
+            value: c.value
+          });
+          try {
+            const dec = decodeURIComponent(c.value);
+            if (dec !== c.value) {
+              pushCandidate({
+                sourceType: 'cookie',
+                keyHint: c.name,
+                extractorExpr: c.name,
+                value: dec,
+                urlDecode: true
+              });
+            }
+          } catch (e) {}
+        });
+
+        // 2. Response headers (Location redirect params + X-* / ETag / Authorization)
+        entry.resHeaders.forEach(h => {
+          const lname = h.name.toLowerCase();
+          if (lname === 'location' && h.value) {
+            const locUrl = safeParseUrl(h.value.startsWith('http') ? h.value : (entry.origin + (h.value.startsWith('/') ? '' : '/') + h.value));
+            if (locUrl) {
+              locUrl.searchParams.forEach((v, k) => {
+                pushCandidate({
+                  sourceType: 'redirect_param',
+                  keyHint: k,
+                  extractorExpr: k,
+                  headerName: h.name,
+                  value: v
+                });
+              });
+            }
+          } else if (
+            lname === 'etag' ||
+            lname === 'authorization' ||
+            lname.startsWith('x-') && /(token|csrf|xsrf|auth|session|nonce|id|trace|key)/i.test(lname)
+          ) {
+            let cleanVal = h.value.trim();
+            if (lname === 'authorization' && /^Bearer\s+/i.test(cleanVal)) {
+              cleanVal = cleanVal.replace(/^Bearer\s+/i, '').trim();
+            }
+            pushCandidate({
+              sourceType: 'header',
+              keyHint: h.name,
+              extractorExpr: h.name,
+              value: cleanVal
+            });
+          }
+        });
+
+        // 3. JSON Response Body
+        const text = (entry.resText || '').trim();
+        if (text && (entry.responseMime.includes('json') || text.startsWith('{') || text.startsWith('['))) {
+          try {
+            const parsed = JSON.parse(text);
+            const walk = (node, pathArr, lastKey, depth) => {
+              if (depth > 8 || node === null || node === undefined) return;
+              if (typeof node === 'string' || typeof node === 'number') {
+                pushCandidate({
+                  sourceType: 'json',
+                  keyHint: lastKey || 'value',
+                  jsonPath: pathArr.slice(),
+                  extractorExpr: pathArr.map((p, i) => typeof p === 'number' ? '[' + p + ']' : (i === 0 ? p : '.' + p)).join(''),
+                  value: String(node)
+                });
+              } else if (Array.isArray(node)) {
+                const limit = Math.min(node.length, 25);
+                for (let i = 0; i < limit; i++) {
+                  walk(node[i], pathArr.concat(i), lastKey, depth + 1);
+                }
+              } else if (typeof node === 'object') {
+                const keys = Object.keys(node);
+                const limit = Math.min(keys.length, 60);
+                for (let i = 0; i < limit; i++) {
+                  const k = keys[i];
+                  walk(node[k], pathArr.concat(k), k, depth + 1);
+                }
+              }
+            };
+            walk(parsed, [], '', 0);
+          } catch (e) {
+            // Not valid JSON
+          }
+        }
+
+        // 4. HTML Response Body (hidden inputs & meta csrf tags)
+        if (text && (entry.responseMime.includes('html') || /<html|<form|<input|<meta/i.test(text))) {
+          // Hidden inputs (both attribute orders)
+          const inputRe = /<input\b[^>]*>/gi;
+          let m;
+          while ((m = inputRe.exec(text)) !== null) {
+            const tag = m[0];
+            const nameM = tag.match(/\bname=["']([^"']+)["']/i);
+            const valM = tag.match(/\bvalue=["']([^"']+)["']/i);
+            const typeM = tag.match(/\btype=["']([^"']+)["']/i);
+            if (nameM && valM && (!typeM || typeM[1].toLowerCase() === 'hidden' || HIGH_PRIORITY_KEY_RE.test(nameM[1]))) {
+              pushCandidate({
+                sourceType: 'html_input',
+                keyHint: nameM[1],
+                extractorExpr: 'input[name="' + nameM[1] + '"]',
+                attrName: 'value',
+                value: valM[1]
+              });
+            }
+          }
+
+          // Meta tags (e.g. <meta name="csrf-token" content="...">)
+          const metaRe = /<meta\b[^>]*>/gi;
+          while ((m = metaRe.exec(text)) !== null) {
+            const tag = m[0];
+            const nameM = tag.match(/\bname=["']([^"']+)["']/i);
+            const contentM = tag.match(/\bcontent=["']([^"']+)["']/i);
+            if (nameM && contentM && HIGH_PRIORITY_KEY_RE.test(nameM[1])) {
+              pushCandidate({
+                sourceType: 'html_meta',
+                keyHint: nameM[1],
+                extractorExpr: 'meta[name="' + nameM[1] + '"]',
+                attrName: 'content',
+                value: contentM[1]
+              });
+            }
+          }
+        }
+
+        return candidates;
+      }
+
+      function findValueUsagesInRequest(entry, stepIndex, val, cookieMode) {
+        const usages = [];
+        if (!val) return usages;
+        const encodedVal = encodeURIComponent(val);
+
+        // 1. URL Path segments
+        const segments = entry.pathname.split('/');
+        segments.forEach((seg, sIdx) => {
+          if (seg === val || seg === encodedVal) {
+            usages.push({ step: stepIndex, entryId: entry.id, location: 'URL Path', detail: 'segment[' + sIdx + ']' });
+          }
+        });
+
+        // 2. Query Parameters
+        entry.queryParams.forEach(qp => {
+          if (qp.value === val || (val.length >= 6 && qp.value.includes(val))) {
+            usages.push({ step: stepIndex, entryId: entry.id, location: 'Query', detail: qp.name });
+          }
+        });
+
+        // 3. Request Headers (excluding Cookie unless explicit mode)
+        entry.reqHeaders.forEach(h => {
+          const lname = h.name.toLowerCase();
+          if (STRIP_HEADERS.has(lname)) return;
+          if (lname === 'cookie') {
+            if (cookieMode === 'explicit' && (h.value.includes(val) || (encodedVal !== val && h.value.includes(encodedVal)))) {
+              usages.push({ step: stepIndex, entryId: entry.id, location: 'Cookie Header', detail: 'Cookie' });
+            }
+            return;
+          }
+          if (h.value.includes(val) || (encodedVal !== val && h.value.includes(encodedVal))) {
+            usages.push({ step: stepIndex, entryId: entry.id, location: 'Header', detail: h.name });
+          }
+        });
+
+        // 4. Request Body
+        if (entry.postData) {
+          const bodyText = entry.postData.text || '';
+          if (bodyText && (bodyText.includes(val) || (encodedVal !== val && bodyText.includes(encodedVal)))) {
+            usages.push({ step: stepIndex, entryId: entry.id, location: 'Body', detail: entry.postData.mimeType || 'raw' });
+          } else if (entry.postData.params && entry.postData.params.length > 0) {
+            entry.postData.params.forEach(p => {
+              if (p.value && (p.value === val || p.value.includes(val))) {
+                usages.push({ step: stepIndex, entryId: entry.id, location: 'Form Param', detail: p.name });
+              }
+            });
+          }
+        }
+
+        return usages;
+      }
+
+      function detectCorrelations(entries) {
+        if (!state.config.autoCorr) {
+          return state.customCorrelations.slice();
+        }
+
+        const prevEnabledMap = new Map();
+        const prevVarNameMap = new Map();
+        state.correlations.forEach(c => {
+          if (!c.isCustom) {
+            prevEnabledMap.set(c.signature, c.enabled);
+            prevVarNameMap.set(c.signature, c.varName);
+          }
+        });
+
+        // Map value -> latest candidate producer seen before a given step
+        const allProducersByValue = new Map();
+        entries.forEach((entry, stepIdx) => {
+          const cands = extractCandidatesFromResponse(entry, stepIdx);
+          cands.forEach(c => {
+            if (!allProducersByValue.has(c.value)) {
+              allProducersByValue.set(c.value, []);
+            }
+            allProducersByValue.get(c.value).push(c);
+          });
+        });
+
+        // Match against later requests
+        const ruleMap = new Map(); // signature -> rule
+
+        entries.forEach((entry, reqStepIdx) => {
+          if (reqStepIdx === 0) return;
+
+          allProducersByValue.forEach((producers, val) => {
+            // Find the latest producer strictly before reqStepIdx
+            let bestProducer = null;
+            for (let i = producers.length - 1; i >= 0; i--) {
+              if (producers[i].sourceStep < reqStepIdx) {
+                bestProducer = producers[i];
+                break;
+              }
+            }
+            if (!bestProducer) return;
+
+            // If this value came purely from Set-Cookie and we're in cookie jar mode,
+            // only correlate it if it is used OUTSIDE the Cookie header (e.g., X-XSRF-TOKEN header or body!)
+            const usages = findValueUsagesInRequest(entry, reqStepIdx, val, state.config.cookieMode);
+            if (usages.length === 0) return;
+
+            const sig = bestProducer.sourceStep + '|' + bestProducer.sourceType + '|' + bestProducer.extractorExpr + '|' + val;
+            if (!ruleMap.has(sig)) {
+              ruleMap.set(sig, {
+                id: 'corr_' + ruleMap.size,
+                signature: sig,
+                isCustom: false,
+                enabled: prevEnabledMap.has(sig) ? prevEnabledMap.get(sig) : true,
+                varName: prevVarNameMap.has(sig) ? prevVarNameMap.get(sig) : '',
+                keyHint: bestProducer.keyHint,
+                sourceStep: bestProducer.sourceStep,
+                sourceEntryId: bestProducer.sourceEntryId,
+                sourceType: bestProducer.sourceType,
+                extractorExpr: bestProducer.extractorExpr,
+                jsonPath: bestProducer.jsonPath || null,
+                headerName: bestProducer.headerName || null,
+                attrName: bestProducer.attrName || null,
+                urlDecode: Boolean(bestProducer.urlDecode),
+                value: val,
+                confidence: bestProducer.confidence,
+                usages: []
+              });
+            }
+            const rule = ruleMap.get(sig);
+            usages.forEach(u => rule.usages.push(u));
+          });
+        });
+
+        // Assign clean unique variable names
+        const usedNames = new Set();
+        const rules = Array.from(ruleMap.values()).sort((a, b) => a.sourceStep - b.sourceStep);
+        rules.forEach(r => {
+          if (r.varName && !usedNames.has(r.varName)) {
+            usedNames.add(r.varName);
+          } else {
+            r.varName = sanitizeVarName(r.keyHint, usedNames);
+          }
+        });
+
+        // Append custom rules
+        state.customCorrelations.forEach(cr => {
+          const usages = [];
+          entries.forEach((e, idx) => {
+            if (idx > cr.sourceStep) {
+              findValueUsagesInRequest(e, idx, cr.value, state.config.cookieMode).forEach(u => usages.push(u));
+            }
+          });
+          rules.push({ ...cr, usages });
+        });
+
+        return rules;
+      }
+
+      /* =====================================================================
+         7. K6 SCRIPT GENERATOR (100% READY-TO-RUN ES MODULE)
+         ===================================================================== */
+      function buildSubstitutionHelper(activeRulesByValue) {
+        // Sort longest value first to prevent partial substring collisions
+        const sorted = activeRulesByValue.slice().sort((a, b) => b.value.length - a.value.length);
+
+        return function replaceInString(str, { urlEncode = false } = {}) {
+          if (!str || sorted.length === 0) {
+            return { hasVars: false, code: escapeJsString(str) };
+          }
+
+          let working = String(str);
+          const tokens = []; // placeholder -> JS expression
+
+          sorted.forEach((rule, idx) => {
+            const rawVal = rule.value;
+            const encVal = encodeURIComponent(rawVal);
+
+            if (working.includes(rawVal)) {
+              const ph = '__K6_VAR_' + idx + '_RAW__';
+              const expr = urlEncode ? `encodeURIComponent(vars.${rule.varName})` : `vars.${rule.varName}`;
+              working = working.split(rawVal).join(ph);
+              tokens.push({ ph, expr });
+            }
+            if (encVal !== rawVal && working.includes(encVal)) {
+              const ph = '__K6_VAR_' + idx + '_ENC__';
+              const expr = `encodeURIComponent(vars.${rule.varName})`;
+              working = working.split(encVal).join(ph);
+              tokens.push({ ph, expr });
+            }
+          });
+
+          if (tokens.length === 0) {
+            return { hasVars: false, code: escapeJsString(str) };
+          }
+
+          // Check if entire string is a single variable expression
+          if (tokens.length === 1 && working === tokens[0].ph) {
+            return { hasVars: true, code: tokens[0].expr };
+          }
+
+          // Build template literal safely
+          let tpl = escapeTemplateLiteral(working);
+          tokens.forEach(t => {
+            tpl = tpl.split(t.ph).join('${' + t.expr + '}');
+          });
+          return { hasVars: true, code: '`' + tpl + '`' };
+        };
+      }
+
+      function serializeJsonWithCorrelations(obj, replaceStr, indentLevel) {
+        const pad = '  '.repeat(indentLevel);
+        const padInner = '  '.repeat(indentLevel + 1);
+
+        if (obj === null) return 'null';
+        if (typeof obj === 'boolean') return String(obj);
+        if (typeof obj === 'number') {
+          const subNum = replaceStr(String(obj));
+          return subNum.hasVars ? ('Number(' + subNum.code + ')') : String(obj);
+        }
+        if (typeof obj === 'string') {
+          return replaceStr(obj).code;
+        }
+        if (Array.isArray(obj)) {
+          if (obj.length === 0) return '[]';
+          const items = obj.map(item => padInner + serializeJsonWithCorrelations(item, replaceStr, indentLevel + 1));
+          return '[\n' + items.join(',\n') + '\n' + pad + ']';
+        }
+        if (typeof obj === 'object') {
+          const keys = Object.keys(obj);
+          if (keys.length === 0) return '{}';
+          const props = keys.map(k => {
+            const valCode = serializeJsonWithCorrelations(obj[k], replaceStr, indentLevel + 1);
+            return padInner + JSON.stringify(k) + ': ' + valCode;
+          });
+          return '{\n' + props.join(',\n') + '\n' + pad + '}';
+        }
+        return 'null';
+      }
+
+      function generateK6Script(entries, rules) {
+        const cfg = state.config;
+        const activeRules = rules.filter(r => r.enabled);
+
+        if (entries.length === 0) {
+          return [
+            `import http from 'k6/http';`,
+            `import { check } from 'k6';`,
+            ``,
+            `export const options = {`,
+            `  scenarios: {`,
+            `    ${cfg.scenarioName || 'single_user'}: {`,
+            `      executor: '${cfg.executor}',`,
+            `      vus: ${Math.max(1, Number(cfg.vus) || 1)},`,
+            `      iterations: ${Math.max(1, Number(cfg.iterations) || 1)},`,
+            `      maxDuration: '${cfg.maxDuration || '5m'}',`,
+            `    },`,
+            `  },`,
+            `};`,
+            ``,
+            `export default function () {`,
+            `  // No HTTP requests are currently selected. Enable requests or upload a .har file.`,
+            `}`
+          ].join('\n');
+        }
+
+        // Determine primary origin for BASE_URL
+        const originCounts = new Map();
+        entries.forEach(e => originCounts.set(e.origin, (originCounts.get(e.origin) || 0) + 1));
+        let primaryOrigin = '';
+        let maxOriginCount = 0;
+        originCounts.forEach((cnt, orig) => {
+          if (cnt > maxOriginCount) {
+            maxOriginCount = cnt;
+            primaryOrigin = orig;
+          }
+        });
+
+        // Pre-existing cookies (sent in requests before any Set-Cookie for that name)
+        const preExistingCookies = new Map(); // origin|name -> { origin, name, value }
+        if (cfg.cookieMode === 'smart') {
+          const setByServer = new Set();
+          entries.forEach(e => {
+            e.reqCookies.forEach(c => {
+              const key = e.origin + '|' + c.name;
+              if (!setByServer.has(c.name) && !preExistingCookies.has(key)) {
+                preExistingCookies.set(key, { origin: e.origin, name: c.name, value: c.value });
+              }
+            });
+            e.setCookies.forEach(sc => setByServer.add(sc.name));
+          });
+        }
+
+        // Group rules by sourceStep for extraction & track needed helper functions
+        const rulesBySourceStep = new Map();
+        const helpersNeeded = { json: false, header: false, cookie: false, redirect: false, html: false, regex: false };
+        const stepsNeedingNoRedirect = new Set();
+
+        activeRules.forEach(r => {
+          if (!rulesBySourceStep.has(r.sourceStep)) rulesBySourceStep.set(r.sourceStep, []);
+          rulesBySourceStep.get(r.sourceStep).push(r);
+          if (r.sourceType === 'json') helpersNeeded.json = true;
+          if (r.sourceType === 'header') helpersNeeded.header = true;
+          if (r.sourceType === 'cookie') helpersNeeded.cookie = true;
+          if (r.sourceType === 'redirect_param') {
+            helpersNeeded.redirect = true;
+            stepsNeedingNoRedirect.add(r.sourceStep);
+          }
+          if (r.sourceType === 'html_input' || r.sourceType === 'html_meta') helpersNeeded.html = true;
+          if (r.sourceType === 'regex') helpersNeeded.regex = true;
+        });
+
+        const k6Imports = [];
+        if (cfg.checks) k6Imports.push('check');
+        if (cfg.groups) k6Imports.push('group');
+        if (cfg.thinkTime !== 'none') k6Imports.push('sleep');
+
+        // Pre-compute unique, k6-safe transaction names for every included request
+        const usedTxNames = new Set();
+        const txNames = entries.map((e, i) => buildTransactionName(e, i + 1, usedTxNames));
+
+        const lines = [];
+        lines.push(`// Auto-generated k6 Performance Test Script`);
+        lines.push(`// Source HAR : ${state.fileName}`);
+        lines.push(`// Requests   : ${entries.length} | Correlations: ${activeRules.length} | Scenario: ${cfg.scenarioName} (${cfg.executor})`);
+        lines.push(`// Run command: k6 run ${document.getElementById('outputFilename').value || 'script.js'}`);
+        lines.push(``);
+        lines.push(`import http from 'k6/http';`);
+        if (k6Imports.length > 0) {
+          lines.push(`import { ${k6Imports.join(', ')} } from 'k6';`);
+        }
+        if (cfg.txTrends) {
+          lines.push(`import { Trend } from 'k6/metrics';`);
+        }
+        lines.push(``);
+
+        if (cfg.txTrends || cfg.txOnlySummary) {
+          lines.push(`// Transaction registry (init-stage declaration: zero runtime overhead under load)`);
+          lines.push(`const TX_NAMES = ${JSON.stringify(txNames)};`);
+        }
+        if (cfg.txTrends) {
+          lines.push(`const txTrends = {`);
+          txNames.forEach(tx => {
+            lines.push(`  ${tx}: new Trend(${escapeJsString(tx)}, true),`);
+          });
+          lines.push(`};`);
+          lines.push(``);
+        }
+
+        if (cfg.baseUrl && primaryOrigin) {
+          lines.push(`const BASE_URL = __ENV.BASE_URL || ${escapeJsString(primaryOrigin)};`);
+          lines.push(``);
+        }
+
+        // Single-User Scenario Declaration
+        const scenKey = (cfg.scenarioName || 'single_user').replace(/[^a-zA-Z0-9_]/g, '_') || 'single_user';
+        const vus = Math.max(1, Number(cfg.vus) || 1);
+        const iters = Math.max(1, Number(cfg.iterations) || 1);
+
+        lines.push(`export const options = {`);
+        if (cfg.skipTls) {
+          lines.push(`  insecureSkipTLSVerify: true,`);
+        }
+        lines.push(`  scenarios: {`);
+        lines.push(`    ${scenKey}: {`);
+        lines.push(`      executor: ${escapeJsString(cfg.executor)},`);
+        lines.push(`      vus: ${vus},`);
+        if (cfg.executor === 'constant-vus') {
+          lines.push(`      duration: ${escapeJsString(cfg.maxDuration || '1m')},`);
+        } else {
+          lines.push(`      iterations: ${iters},`);
+          lines.push(`      maxDuration: ${escapeJsString(cfg.maxDuration || '5m')},`);
+        }
+        lines.push(`    },`);
+        lines.push(`  },`);
+        if (cfg.thresholds === 'standard') {
+          lines.push(`  thresholds: {`);
+          lines.push(`    http_req_failed: ['rate<0.01'],`);
+          lines.push(`    http_req_duration: ['p(95)<2000'],`);
+          lines.push(`  },`);
+        } else if (cfg.thresholds === 'strict') {
+          lines.push(`  thresholds: {`);
+          lines.push(`    http_req_failed: ['rate==0'],`);
+          lines.push(`    http_req_duration: ['p(95)<1000'],`);
+          lines.push(`  },`);
+        }
+        lines.push(`};`);
+        lines.push(``);
+
+        // Emit correlation extraction helpers (only those actually used!)
+        if (helpersNeeded.json) {
+          lines.push(`function extractJson(res, pathKeys, fallback = '') {`);
+          lines.push(`  try {`);
+          lines.push(`    let cur = res.json();`);
+          lines.push(`    for (const k of pathKeys) {`);
+          lines.push(`      if (cur == null) return fallback;`);
+          lines.push(`      cur = cur[k];`);
+          lines.push(`    }`);
+          lines.push(`    return cur != null ? String(cur) : fallback;`);
+          lines.push(`  } catch (_) {`);
+          lines.push(`    return fallback;`);
+          lines.push(`  }`);
+          lines.push(`}`);
+          lines.push(``);
+        }
+
+        if (helpersNeeded.header) {
+          lines.push(`function extractHeader(res, headerName, fallback = '') {`);
+          lines.push(`  if (!res || !res.headers) return fallback;`);
+          lines.push(`  const target = headerName.toLowerCase();`);
+          lines.push(`  for (const [k, v] of Object.entries(res.headers)) {`);
+          lines.push(`    if (k.toLowerCase() === target) {`);
+          lines.push(`      const raw = Array.isArray(v) ? v[0] : String(v);`);
+          lines.push(`      return target === 'authorization' ? raw.replace(/^Bearer\\s+/i, '').trim() : raw;`);
+          lines.push(`    }`);
+          lines.push(`  }`);
+          lines.push(`  return fallback;`);
+          lines.push(`}`);
+          lines.push(``);
+        }
+
+        if (helpersNeeded.cookie) {
+          lines.push(`function extractCookie(res, cookieName, decode = false, fallback = '') {`);
+          lines.push(`  const list = res && res.cookies ? res.cookies[cookieName] : null;`);
+          lines.push(`  if (!list || !list.length) return fallback;`);
+          lines.push(`  const val = String(list[0].value || '');`);
+          lines.push(`  return decode ? decodeURIComponent(val) : val;`);
+          lines.push(`}`);
+          lines.push(``);
+        }
+
+        if (helpersNeeded.redirect) {
+          lines.push(`function extractRedirectParam(res, paramName, fallback = '') {`);
+          lines.push(`  if (!res || !res.headers) return fallback;`);
+          lines.push(`  const loc = res.headers['Location'] || res.headers['location'] || '';`);
+          lines.push(`  const m = String(loc).match(new RegExp('[?&]' + paramName.replace(/[.*+?^$()|[\\]\\\\]/g, '\\\\$&') + '=([^&#]+)'));`);
+          lines.push(`  return m ? decodeURIComponent(m[1]) : fallback;`);
+          lines.push(`}`);
+          lines.push(``);
+        }
+
+        if (helpersNeeded.html) {
+          lines.push(`function extractHtmlAttr(res, selector, attr, fallback = '') {`);
+          lines.push(`  try {`);
+          lines.push(`    const val = res.html(selector).attr(attr);`);
+          lines.push(`    return val != null ? String(val) : fallback;`);
+          lines.push(`  } catch (_) {`);
+          lines.push(`    return fallback;`);
+          lines.push(`  }`);
+          lines.push(`}`);
+          lines.push(``);
+        }
+
+        if (helpersNeeded.regex) {
+          lines.push(`function extractRegex(res, pattern, fallback = '') {`);
+          lines.push(`  const m = String(res && res.body ? res.body : '').match(pattern);`);
+          lines.push(`  return m && m[1] !== undefined ? m[1] : fallback;`);
+          lines.push(`}`);
+          lines.push(``);
+        }
+
+        // Main VU Function
+        lines.push(`export default function () {`);
+        if (activeRules.length > 0) {
+          lines.push(`  // Correlated dynamic variables populated at runtime`);
+          lines.push(`  const vars = {};`);
+          lines.push(``);
+        }
+
+        // Pre-existing cookies seeding
+        if (cfg.cookieMode === 'smart' && preExistingCookies.size > 0) {
+          lines.push(`  // Seed pre-existing browser cookies not created by Set-Cookie during recording`);
+          lines.push(`  const jar = http.cookieJar();`);
+          preExistingCookies.forEach(c => {
+            const originExpr = (cfg.baseUrl && c.origin === primaryOrigin) ? 'BASE_URL' : escapeJsString(c.origin);
+            lines.push(`  jar.set(${originExpr}, ${escapeJsString(c.name)}, ${escapeJsString(c.value)});`);
+          });
+          lines.push(``);
+        }
+
+        // Partition entries into groups if enabled
+        const groups = [];
+        if (cfg.groups) {
+          entries.forEach((e, idx) => {
+            const gName = e.pageTitle || (e.pageref ? ('Page ' + e.pageref) : ('Transaction ' + (e.pathname.split('/')[1] || 'root')));
+            const last = groups[groups.length - 1];
+            if (last && last.name === gName) {
+              last.items.push({ entry: e, stepIdx: idx });
+            } else {
+              groups.push({ name: gName, items: [{ entry: e, stepIdx: idx }] });
+            }
+          });
+        } else {
+          groups.push({ name: null, items: entries.map((e, idx) => ({ entry: e, stepIdx: idx })) });
+        }
+
+        const activeSoFar = [];
+        let globalStep = 0;
+
+        groups.forEach((grp, gIdx) => {
+          const ind = grp.name ? '    ' : '  ';
+          if (grp.name) {
+            lines.push(`  group(${escapeJsString(grp.name)}, function () {`);
+          }
+
+          grp.items.forEach(({ entry, stepIdx }) => {
+            const replaceStr = buildSubstitutionHelper(activeSoFar);
+            const stepNum = stepIdx + 1;
+            const shortPath = entry.pathname + (entry.search ? (entry.search.length > 42 ? entry.search.slice(0, 42) + '...' : entry.search) : '');
+
+            lines.push(`${ind}// Transaction ${stepNum}: ${txNames[stepIdx]} (${entry.method} ${shortPath})`);
+
+            // Build URL expression
+            let urlExpr;
+            if (cfg.baseUrl && entry.origin === primaryOrigin) {
+              const rel = entry.pathname + entry.search;
+              const subRel = replaceStr(rel, { urlEncode: true });
+              if (subRel.hasVars) {
+                if (subRel.code.startsWith('`')) {
+                  urlExpr = '`${BASE_URL}' + subRel.code.slice(1);
+                } else {
+                  urlExpr = '`${BASE_URL}${' + subRel.code + '}`';
+                }
+              } else {
+                urlExpr = '`${BASE_URL}' + escapeTemplateLiteral(rel) + '`';
+              }
+            } else {
+              urlExpr = replaceStr(entry.url, { urlEncode: true }).code;
+            }
+
+            // Build Headers
+            const headerEntries = [];
+            entry.reqHeaders.forEach(h => {
+              const lname = h.name.toLowerCase();
+              if (STRIP_HEADERS.has(lname)) return;
+              if (lname === 'cookie' && cfg.cookieMode !== 'explicit') return;
+              const subH = replaceStr(h.value);
+              headerEntries.push({ name: h.name, code: subH.code });
+            });
+
+            // Build Body
+            let bodyCode = null;
+            const needsBodyArg = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(entry.method);
+            if (entry.postData && (entry.postData.text || entry.postData.params.length > 0)) {
+              const mime = entry.postData.mimeType;
+              if (mime.includes('json') && entry.postData.text) {
+                try {
+                  const parsedBody = JSON.parse(entry.postData.text);
+                  bodyCode = 'JSON.stringify(' + serializeJsonWithCorrelations(parsedBody, replaceStr, grp.name ? 3 : 2) + ')';
+                } catch (e) {
+                  bodyCode = replaceStr(entry.postData.text).code;
+                }
+              } else if (mime === 'application/x-www-form-urlencoded') {
+                if (entry.postData.params.length > 0) {
+                  const pLines = entry.postData.params.map(p => {
+                    const subV = replaceStr(p.value || '');
+                    return `${ind}    ${JSON.stringify(p.name)}: ${subV.code}`;
+                  });
+                  bodyCode = `{\n${pLines.join(',\n')}\n${ind}  }`;
+                } else {
+                  // Parse raw form string into k6 object for clean auto-encoding
+                  const sp = new URLSearchParams(entry.postData.text);
+                  const pLines = [];
+                  sp.forEach((v, k) => {
+                    const subV = replaceStr(v);
+                    pLines.push(`${ind}    ${JSON.stringify(k)}: ${subV.code}`);
+                  });
+                  bodyCode = pLines.length > 0 ? `{\n${pLines.join(',\n')}\n${ind}  }` : replaceStr(entry.postData.text).code;
+                }
+              } else {
+                bodyCode = replaceStr(entry.postData.text).code;
+              }
+            } else if (needsBodyArg) {
+              bodyCode = 'null';
+            }
+
+            // Build Params object
+            const paramLines = [];
+            if (headerEntries.length > 0) {
+              paramLines.push(`${ind}    headers: {`);
+              headerEntries.forEach(he => {
+                paramLines.push(`${ind}      ${JSON.stringify(he.name)}: ${he.code},`);
+              });
+              paramLines.push(`${ind}    },`);
+            }
+            if (stepsNeedingNoRedirect.has(stepIdx)) {
+              paramLines.push(`${ind}    redirects: 0,`);
+            }
+            const txName = txNames[stepIdx];
+            paramLines.push(`${ind}    tags: { name: ${escapeJsString(txName)} },`);
+
+            // Emit HTTP call (k6 uses http.del for DELETE requests)
+            const methodMap = { GET: 'get', POST: 'post', PUT: 'put', PATCH: 'patch', DELETE: 'del', HEAD: 'head', OPTIONS: 'options' };
+            const methodFn = methodMap[entry.method] || null;
+
+            const varRes = 'res_' + stepNum;
+            if (methodFn === 'get' || methodFn === 'head' || methodFn === 'options') {
+              lines.push(`${ind}const ${varRes} = http.${methodFn}(${urlExpr}, {`);
+              paramLines.forEach(pl => lines.push(pl));
+              lines.push(`${ind}});`);
+            } else if (methodFn) {
+              lines.push(`${ind}const ${varRes} = http.${methodFn}(${urlExpr}, ${bodyCode || 'null'}, {`);
+              paramLines.forEach(pl => lines.push(pl));
+              lines.push(`${ind}});`);
+            } else {
+              lines.push(`${ind}const ${varRes} = http.request(${escapeJsString(entry.method)}, ${urlExpr}, ${bodyCode || 'null'}, {`);
+              paramLines.forEach(pl => lines.push(pl));
+              lines.push(`${ind}});`);
+            }
+
+            // Emit Correlation Extractions produced by this response
+            const produced = rulesBySourceStep.get(stepIdx) || [];
+            if (produced.length > 0) {
+              produced.forEach(r => {
+                let extCode = '';
+                if (r.sourceType === 'json') {
+                  const pathLiteral = JSON.stringify(r.jsonPath || r.extractorExpr.split('.'));
+                  extCode = `extractJson(${varRes}, ${pathLiteral})`;
+                } else if (r.sourceType === 'header') {
+                  extCode = `extractHeader(${varRes}, ${escapeJsString(r.extractorExpr)})`;
+                } else if (r.sourceType === 'cookie') {
+                  extCode = `extractCookie(${varRes}, ${escapeJsString(r.extractorExpr)}, ${r.urlDecode ? 'true' : 'false'})`;
+                } else if (r.sourceType === 'redirect_param') {
+                  extCode = `extractRedirectParam(${varRes}, ${escapeJsString(r.extractorExpr)})`;
+                } else if (r.sourceType === 'html_input' || r.sourceType === 'html_meta') {
+                  extCode = `extractHtmlAttr(${varRes}, ${escapeJsString(r.extractorExpr)}, ${escapeJsString(r.attrName || 'value')})`;
+                } else if (r.sourceType === 'regex') {
+                  extCode = `extractRegex(${varRes}, new RegExp(${escapeJsString(r.extractorExpr)}))`;
+                }
+                lines.push(`${ind}vars.${r.varName} = ${extCode}; // [CORRELATED]`);
+                activeSoFar.push(r);
+              });
+            }
+
+            // Record Transaction Trend (O(1) metric sample, no performance impact under load)
+            if (cfg.txTrends) {
+              lines.push(`${ind}txTrends.${txName}.add(${varRes}.timings.duration);`);
+            }
+
+            // Emit Checks
+            if (cfg.checks) {
+              if (cfg.txOnlySummary) {
+                const conds = [];
+                if (entry.status > 0) conds.push(`${varRes}.status === ${entry.status}`);
+                produced.forEach(r => conds.push(`Boolean(vars.${r.varName})`));
+                const expr = conds.length > 0 ? conds.join(' && ') : `${varRes}.status >= 200 && ${varRes}.status < 400`;
+                lines.push(`${ind}check(${varRes}, { ${escapeJsString(txName)}: () => ${expr} });`);
+              } else {
+                const checkLines = [];
+                if (entry.status > 0) {
+                  checkLines.push(`${ind}  'Step ${stepNum} status is ${entry.status}': (r) => r.status === ${entry.status},`);
+                }
+                produced.forEach(r => {
+                  checkLines.push(`${ind}  'Step ${stepNum} extracted ${r.varName}': () => Boolean(vars.${r.varName}),`);
+                });
+                if (checkLines.length > 0) {
+                  lines.push(`${ind}check(${varRes}, {`);
+                  checkLines.forEach(cl => lines.push(cl));
+                  lines.push(`${ind}});`);
+                }
+              }
+            }
+
+            // Think time sleep between steps
+            if (cfg.thinkTime !== 'none' && globalStep < entries.length - 1) {
+              if (cfg.thinkTime === 'fixed1') {
+                lines.push(`${ind}sleep(1);`);
+              } else if (cfg.thinkTime === 'recorded') {
+                const nextEntry = entries[globalStep + 1];
+                const deltaSec = (nextEntry.startedMs - (entry.startedMs + entry.timeMs)) / 1000;
+                if (deltaSec >= 0.5) {
+                  const clamped = Math.min(5, Math.max(1, Math.round(deltaSec * 10) / 10));
+                  lines.push(`${ind}sleep(${clamped});`);
+                }
+              }
+            }
+
+            lines.push(``);
+            globalStep++;
+          });
+
+          if (grp.name) {
+            lines.push(`  });`);
+            if (gIdx < groups.length - 1) lines.push(``);
+          }
+        });
+
+        lines.push(`}`);
+
+        if (cfg.txOnlySummary) {
+          lines.push(``);
+          lines.push(`function findCheck(grp, name) {`);
+          lines.push(`  if (!grp) return null;`);
+          lines.push(`  if (Array.isArray(grp.checks)) {`);
+          lines.push(`    const hit = grp.checks.find((c) => c.name === name);`);
+          lines.push(`    if (hit) return hit;`);
+          lines.push(`  }`);
+          lines.push(`  if (Array.isArray(grp.groups)) {`);
+          lines.push(`    for (const sub of grp.groups) {`);
+          lines.push(`      const found = findCheck(sub, name);`);
+          lines.push(`      if (found) return found;`);
+          lines.push(`    }`);
+          lines.push(`  }`);
+          lines.push(`  return null;`);
+          lines.push(`}`);
+          lines.push(``);
+          lines.push(`// Runs once at test end: prints ONLY transaction SUCCESS/FAILURE without affecting load performance`);
+          lines.push(`export function handleSummary(data) {`);
+          lines.push(`  const out = ['', '=== Transaction Summary (SUCCESS / FAILURE) ==='];`);
+          lines.push(`  for (const name of TX_NAMES) {`);
+          lines.push(`    const chk = findCheck(data.root_group, name);`);
+          lines.push(`    const passes = chk ? chk.passes : 0;`);
+          lines.push(`    const fails = chk ? chk.fails : 0;`);
+          lines.push(`    const status = fails === 0 && passes > 0 ? 'SUCCESS' : 'FAILURE';`);
+          lines.push(`    const metric = data.metrics && data.metrics[name] ? data.metrics[name].values : null;`);
+          lines.push(`    const trendInfo = metric && metric.avg != null ? (' | avg: ' + metric.avg.toFixed(1) + 'ms | p95: ' + (metric['p(95)'] != null ? metric['p(95)'].toFixed(1) + 'ms' : '-')) : '';`);
+          lines.push(`    out.push(status.padEnd(7) + ' | ' + name + ' (pass: ' + passes + ', fail: ' + fails + ')' + trendInfo);`);
+          lines.push(`  }`);
+          lines.push(`  out.push('');`);
+          lines.push(`  return { stdout: out.join('\\n') };`);
+          lines.push(`}`);
+        }
+
+        return lines.join('\n');
+      }
+
+      /* =====================================================================
+         8. LIVE JAVASCRIPT SYNTAX VALIDATOR
+         ===================================================================== */
+      function validateScriptSyntax(scriptText) {
+        try {
+          // Strip ES module import/export keywords so new Function() can parse syntax strictly
+          const transformed = scriptText
+            .replace(/^\s*import\s+[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
+            .replace(/^\s*export\s+const\s+/gm, 'const ')
+            .replace(/^\s*export\s+default\s+function/gm, 'function _default')
+            .replace(/^\s*export\s+function\s+/gm, 'function ');
+          // eslint-disable-next-line no-new-func
+          new Function(transformed);
+          return { valid: true, error: '' };
+        } catch (err) {
+          return { valid: false, error: err && err.message ? err.message : 'Syntax error' };
+        }
+      }
+
+      /* =====================================================================
+         9. SYNTAX HIGHLIGHTER FOR CODE VIEWER
+         ===================================================================== */
+      function highlightJsLine(line) {
+        const tokenRe = /(\/\/.*$|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\bvars\.[a-zA-Z0-9_$]+\b|\b(?:import|from|export|const|let|var|function|return|for|of|if|try|catch|new|true|false|null|undefined)\b|\b(?:http\.(?:get|post|put|patch|del|head|options|request|cookieJar)|check|group|sleep|Trend|handleSummary|JSON\.stringify|encodeURIComponent|Number|extractJson|extractHeader|extractCookie|extractRedirectParam|extractHtmlAttr|extractRegex)\b)/g;
+        let out = '';
+        let last = 0;
+        let m;
+        while ((m = tokenRe.exec(line)) !== null) {
+          if (m.index > last) out += escapeHtml(line.slice(last, m.index));
+          const tok = m[0];
+          const esc = escapeHtml(tok);
+          if (tok.startsWith('//')) {
+            out += '<span class="tok-com">' + esc + '</span>';
+          } else if (tok.startsWith("'") || tok.startsWith('"') || tok.startsWith('`')) {
+            const inner = tok.startsWith('`')
+              ? esc.replace(/(\$\{[^}]+\})/g, '<span class="tok-var">$1</span>')
+              : esc;
+            out += '<span class="tok-str">' + inner + '</span>';
+          } else if (tok.startsWith('vars.')) {
+            out += '<span class="tok-var">' + esc + '</span>';
+          } else if (/^(import|from|export|const|let|var|function|return|for|of|if|try|catch|new|true|false|null|undefined)$/.test(tok)) {
+            out += '<span class="tok-kw">' + esc + '</span>';
+          } else {
+            out += '<span class="tok-fn">' + esc + '</span>';
+          }
+          last = tokenRe.lastIndex;
+        }
+        if (last < line.length) out += escapeHtml(line.slice(last));
+        return out;
+      }
+
+      /* =====================================================================
+         10. RENDERING PIPELINE
+         ===================================================================== */
+      function rebuildAndRender() {
+        const entries = computeIncludedEntries();
+        state.correlations = detectCorrelations(entries);
+        state.generatedScript = generateK6Script(entries, state.correlations);
+        const checkRes = validateScriptSyntax(state.generatedScript);
+        state.syntaxValid = checkRes.valid;
+        state.syntaxError = checkRes.error;
+
+        renderStats(entries);
+        renderCorrelations();
+        renderRequests();
+        renderDomains();
+        renderCode();
+      }
+
+      function renderStats(includedEntries) {
+        const activeCorrCount = state.correlations.filter(c => c.enabled).length;
+        document.getElementById('loadedFileName').textContent = state.fileName;
+        document.getElementById('sampleBadge').style.display = state.isSample ? 'inline-flex' : 'none';
+        document.getElementById('statRequests').textContent = includedEntries.length + ' / ' + state.parsedEntries.length + ' Requests';
+        document.getElementById('statCorrelations').textContent = activeCorrCount + ' Correlation' + (activeCorrCount === 1 ? '' : 's');
+        document.getElementById('tabCountCorr').textContent = String(state.correlations.length);
+        document.getElementById('tabCountReq').textContent = String(includedEntries.length);
+
+        const synEl = document.getElementById('statSyntax');
+        if (state.syntaxValid) {
+          synEl.className = 'pill pill-green';
+          synEl.textContent = 'Syntax Valid ✓';
+        } else {
+          synEl.className = 'pill pill-rose';
+          synEl.textContent = 'Syntax Issue: ' + state.syntaxError;
+        }
+
+        const outName = document.getElementById('outputFilename').value || 'script.js';
+        document.getElementById('runCmdText').textContent = 'k6 run ' + outName;
+      }
+
+      function renderCorrelations() {
+        const container = document.getElementById('correlationsList');
+        if (state.correlations.length === 0) {
+          container.innerHTML = '<div class="empty-state">No dynamic correlations detected across the currently included requests.<br/>Use <strong>+ Custom Rule</strong> to define a manual extractor if needed.</div>';
+          return;
+        }
+
+        const badgeMap = {
+          json: ['JSON', 'pill-sky'],
+          cookie: ['Set-Cookie', 'pill-amber'],
+          header: ['Header', 'pill-purple'],
+          redirect_param: ['Redirect', 'pill-rose'],
+          html_input: ['HTML Input', 'pill-green'],
+          html_meta: ['HTML Meta', 'pill-green'],
+          regex: ['Regex', 'pill-muted']
+        };
+
+        container.innerHTML = state.correlations.map((r, idx) => {
+          const [typeLabel, typeCls] = badgeMap[r.sourceType] || ['Custom', 'pill-muted'];
+          const targetSteps = Array.from(new Set(r.usages.map(u => 'Step ' + (u.step + 1)))).join(', ');
+          const targetLocs = Array.from(new Set(r.usages.map(u => u.location + ' (' + u.detail + ')'))).slice(0, 3).join(', ');
+          const truncVal = r.value.length > 48 ? r.value.slice(0, 48) + '...' : r.value;
+
+          return `
+            <div class="corr-card ${r.enabled ? '' : 'disabled'}" data-corr-idx="${idx}">
+              <div class="corr-head">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                  <input type="text" class="corr-var-input" data-action="rename-var" data-idx="${idx}" value="${escapeHtml(r.varName)}" aria-label="Variable name" />
+                  <span class="pill ${typeCls}" style="font-size:10px;padding:1px 6px;">${typeLabel}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  ${r.isCustom ? `<button class="btn btn-ghost btn-sm" data-action="del-custom" data-idx="${idx}" title="Delete rule" type="button">&#10005;</button>` : ''}
+                  <label class="switch">
+                    <input type="checkbox" data-action="toggle-corr" data-idx="${idx}" ${r.enabled ? 'checked' : ''} />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </div>
+              <div class="corr-meta">
+                <div class="corr-flow">
+                  <span class="pill pill-muted" style="font-size:10px;padding:1px 6px;">From Step ${r.sourceStep + 1}</span>
+                  <span>&rarr;</span>
+                  <span class="pill pill-purple" style="font-size:10px;padding:1px 6px;">${escapeHtml(targetSteps || 'No later match')}</span>
+                  <span style="color:var(--text-muted);">${escapeHtml(r.confidence)}</span>
+                </div>
+                <div class="corr-code" title="${escapeHtml(r.extractorExpr)}">Extract: ${escapeHtml(r.extractorExpr)}</div>
+                <div class="corr-code" title="${escapeHtml(r.value)}">Value: ${escapeHtml(truncVal)}</div>
+                ${targetLocs ? `<div style="font-size:11px;color:var(--text-muted);">Injected in: ${escapeHtml(targetLocs)}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderRequests() {
+        const container = document.getElementById('requestsList');
+        const q = state.reqSearch.trim().toLowerCase();
+
+        // Map entryId -> step number (1-based) among included entries
+        const includedList = state.parsedEntries.filter(e => state.includedIds.has(e.id));
+        const stepByEntryId = new Map();
+        const txByEntryId = new Map();
+        const usedTx = new Set();
+        includedList.forEach((e, i) => {
+          stepByEntryId.set(e.id, i + 1);
+          txByEntryId.set(e.id, buildTransactionName(e, i + 1, usedTx));
+        });
+
+        const filtered = state.parsedEntries.filter(e => {
+          if (!q) return true;
+          return e.url.toLowerCase().includes(q) || e.method.toLowerCase().includes(q) || String(e.status).includes(q);
+        });
+
+        if (filtered.length === 0) {
+          container.innerHTML = '<div class="empty-state">No requests match your filter.</div>';
+          return;
+        }
+
+        container.innerHTML = filtered.map(e => {
+          const isInc = state.includedIds.has(e.id);
+          const stepNum = stepByEntryId.get(e.id);
+          const mCls = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(e.method) ? 'm-' + e.method : 'm-OTHER';
+
+          // Check correlations produced / consumed by this entry
+          const produced = state.correlations.filter(c => c.enabled && c.sourceEntryId === e.id).map(c => c.varName);
+          const consumed = state.correlations.filter(c => c.enabled && c.usages.some(u => u.entryId === e.id)).map(c => c.varName);
+
+          return `
+            <div class="req-item ${isInc ? '' : 'excluded'}">
+              <input type="checkbox" class="req-check" data-action="toggle-req" data-entry-id="${e.id}" ${isInc ? 'checked' : ''} />
+              <div class="req-content">
+                <div class="req-top">
+                  ${stepNum ? `<span class="pill pill-muted" style="font-size:10px;padding:0 5px;">#${stepNum}</span>` : ''}
+                  <span class="method-badge ${mCls}">${e.method}</span>
+                  <span class="status-badge">${e.status || 'ERR'}</span>
+                  <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(e.host)}</span>
+                </div>
+                <div class="req-url">${escapeHtml(e.pathname + (e.search ? (e.search.length > 50 ? e.search.slice(0, 50) + '...' : e.search) : ''))}</div>
+                ${isInc ? `
+                  <div class="req-tx-row">
+                    <span style="font-size:10.5px;color:var(--text-muted);">Tx:</span>
+                    <input type="text" class="req-tx-input" data-action="rename-tx" data-entry-id="${e.id}" value="${escapeHtml(txByEntryId.get(e.id) || '')}" aria-label="Transaction name" />
+                  </div>
+                ` : ''}
+                ${(produced.length || consumed.length) ? `
+                  <div class="req-tags">
+                    ${produced.map(v => `<span class="mini-tag" style="background:var(--emerald-soft);color:#6ee7b7;">&#8599; extracts ${escapeHtml(v)}</span>`).join('')}
+                    ${consumed.map(v => `<span class="mini-tag" style="background:var(--accent-soft);color:var(--accent-text);">&#8600; uses ${escapeHtml(v)}</span>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderDomains() {
+        const list = document.getElementById('domainFilterList');
+        document.getElementById('domainCountLabel').textContent = state.domains.size + ' host' + (state.domains.size === 1 ? '' : 's');
+        const rows = [];
+        state.domains.forEach((info, host) => {
+          rows.push(`
+            <div class="domain-row">
+              <label>
+                <input type="checkbox" data-action="toggle-domain" data-host="${escapeHtml(host)}" ${info.enabled ? 'checked' : ''} style="accent-color:var(--accent);" />
+                <span title="${escapeHtml(host)}">${escapeHtml(host)}</span>
+              </label>
+              <span class="pill pill-muted" style="font-size:10px;padding:1px 6px;">${info.count}</span>
+            </div>
+          `);
+        });
+        list.innerHTML = rows.join('') || '<div style="font-size:12px;color:var(--text-muted);">No hosts loaded</div>';
+      }
+
+      function renderCode() {
+        const lines = state.generatedScript.split('\n');
+        document.getElementById('codeLineCount').textContent = lines.length + ' lines';
+        const tbody = document.querySelector('#codeTable tbody');
+        const html = lines.map((line, i) => {
+          const isCorrLine = line.includes('vars.') || line.includes('[CORRELATED]');
+          return `<tr class="${isCorrLine ? 'code-row-corr' : ''}"><td class="code-ln">${i + 1}</td><td class="code-src">${highlightJsLine(line)}</td></tr>`;
+        }).join('');
+        tbody.innerHTML = html;
+      }
+
+      /* =====================================================================
+         11. LOAD HAR FILE HANDLER
+         ===================================================================== */
+      function loadHarData(harJson, fileName, isSample) {
+        const { normalized, domainCounts } = parseHar(harJson);
+        state.rawHar = harJson;
+        state.fileName = fileName;
+        state.isSample = Boolean(isSample);
+        state.parsedEntries = normalized;
+        state.manualOverrides.clear();
+        state.txNameOverrides.clear();
+        state.customCorrelations = [];
+        state.correlations = [];
+
+        state.domains.clear();
+        domainCounts.forEach((count, host) => {
+          state.domains.set(host, {
+            count,
+            enabled: !(state.config.filterAnalytics && isAnalyticsHost(host))
+          });
+        });
+
+        const baseName = fileName.replace(/\.har$/i, '').replace(/[^a-zA-Z0-9_-]/g, '_') || 'k6_test';
+        document.getElementById('outputFilename').value = baseName + '_k6.js';
+
+        rebuildAndRender();
+      }
+
+      function handleFileUpload(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            let text = String(ev.target.result || '');
+            if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // Strip UTF-8 BOM
+            const parsed = JSON.parse(text);
+            loadHarData(parsed, file.name, false);
+            showToast('Loaded ' + file.name + ' (' + state.parsedEntries.length + ' requests)', 'success');
+          } catch (err) {
+            showToast('Failed to parse HAR: ' + err.message, 'error');
+          }
+        };
+        reader.onerror = function () {
+          showToast('Could not read the selected file.', 'error');
+        };
+        reader.readAsText(file);
+      }
+
+      /* =====================================================================
+         12. COPY & DOWNLOAD ACTIONS
+         ===================================================================== */
+      function copyScriptToClipboard() {
+        const text = state.generatedScript;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('k6 script copied to clipboard!', 'success');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('k6 script copied to clipboard!', 'success');
+        } catch (e) {
+          showToast('Copy failed. Please select and copy manually.', 'error');
+        }
+        ta.remove();
+      }
+
+      function downloadScriptFile() {
+        let fname = (document.getElementById('outputFilename').value || 'k6_script.js').trim();
+        if (!fname.endsWith('.js')) fname += '.js';
+        const blob = new Blob([state.generatedScript], { type: 'application/javascript;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Downloaded ' + fname + ' — run with: k6 run ' + fname, 'success');
+      }
+
+      /* =====================================================================
+         13. BUILT-IN REALISTIC SAMPLE HAR (DEMONSTRATES ALL CORRELATIONS)
+         ===================================================================== */
+      function getSampleHar() {
+        return {
+          log: {
+            version: '1.2',
+            creator: { name: 'HAR to k6 Studio Sample', version: '1.0' },
+            pages: [
+              { id: 'page_1', title: '01_Login_Flow' },
+              { id: 'page_2', title: '02_Catalog_And_Cart' },
+              { id: 'page_3', title: '03_Checkout_And_Order' }
+            ],
+            entries: [
+              {
+                pageref: 'page_1',
+                startedDateTime: '2026-12-09T10:00:00.000Z',
+                time: 145,
+                request: {
+                  method: 'GET',
+                  url: 'https://shop.demo-store.io/login',
+                  headers: [
+                    { name: ':authority', value: 'shop.demo-store.io' },
+                    { name: 'Accept', value: 'text/html' },
+                    { name: 'User-Agent', value: 'Mozilla/5.0' }
+                  ],
+                  cookies: [{ name: 'ab_bucket', value: 'variant_b' }]
+                },
+                response: {
+                  status: 200,
+                  headers: [
+                    { name: 'Content-Type', value: 'text/html; charset=utf-8' },
+                    { name: 'Set-Cookie', value: 'XSRF-TOKEN=xsrf_9f82c1a7b4e0d3f1; Path=/' }
+                  ],
+                  content: {
+                    mimeType: 'text/html',
+                    text: '<html><head><meta name="csrf-token" content="meta_csrf_77a1c9e2"></head><body><form><input type="hidden" name="__RequestVerificationToken" value="rvt_a93f10c8e72b4d55" /></form></body></html>'
+                  }
+                }
+              },
+              {
+                pageref: 'page_1',
+                startedDateTime: '2026-12-09T10:00:00.200Z',
+                time: 32,
+                request: {
+                  method: 'GET',
+                  url: 'https://shop.demo-store.io/static/app.bundle.css',
+                  headers: [{ name: 'Accept', value: 'text/css' }]
+                },
+                response: {
+                  status: 200,
+                  headers: [{ name: 'Content-Type', value: 'text/css' }],
+                  content: { mimeType: 'text/css', text: 'body { margin: 0; }' }
+                }
+              },
+              {
+                pageref: 'page_1',
+                startedDateTime: '2026-12-09T10:00:00.350Z',
+                time: 40,
+                request: {
+                  method: 'POST',
+                  url: 'https://www.google-analytics.com/g/collect?v=2&tid=G-DEMO1234',
+                  headers: [{ name: 'Content-Type', value: 'text/plain' }]
+                },
+                response: {
+                  status: 204,
+                  headers: [],
+                  content: { mimeType: 'text/plain', text: '' }
+                }
+              },
+              {
+                pageref: 'page_1',
+                startedDateTime: '2026-12-09T10:00:01.900Z',
+                time: 18,
+                request: {
+                  method: 'OPTIONS',
+                  url: 'https://shop.demo-store.io/api/v1/auth/login',
+                  headers: [{ name: 'Origin', value: 'https://shop.demo-store.io' }]
+                },
+                response: {
+                  status: 204,
+                  headers: [],
+                  content: { mimeType: 'text/plain', text: '' }
+                }
+              },
+              {
+                pageref: 'page_1',
+                startedDateTime: '2026-12-09T10:00:02.000Z',
+                time: 210,
+                request: {
+                  method: 'POST',
+                  url: 'https://shop.demo-store.io/api/v1/auth/login',
+                  headers: [
+                    { name: 'Content-Type', value: 'application/json' },
+                    { name: 'X-XSRF-TOKEN', value: 'xsrf_9f82c1a7b4e0d3f1' },
+                    { name: 'Cookie', value: 'ab_bucket=variant_b; XSRF-TOKEN=xsrf_9f82c1a7b4e0d3f1' }
+                  ],
+                  postData: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({
+                      email: 'perf.tester@demo-store.io',
+                      password: 'DemoPassword123!',
+                      verificationToken: 'rvt_a93f10c8e72b4d55'
+                    })
+                  }
+                },
+                response: {
+                  status: 200,
+                  headers: [
+                    { name: 'Content-Type', value: 'application/json' },
+                    { name: 'Set-Cookie', value: 'sid=sess_84d9a2c1e6f0; HttpOnly; Path=/' }
+                  ],
+                  content: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({
+                      status: 'authenticated',
+                      user: { userId: 'usr_482910' },
+                      auth: {
+                        accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfNDgyOTEwIiwicm9sZSI6ImN1c3RvbWVyIn0.k6DemoSig9a8b7c6d5e'
+                      }
+                    })
+                  }
+                }
+              },
+              {
+                pageref: 'page_2',
+                startedDateTime: '2026-12-09T10:00:03.800Z',
+                time: 120,
+                request: {
+                  method: 'GET',
+                  url: 'https://shop.demo-store.io/api/v1/products?category=laptops&limit=5',
+                  headers: [
+                    { name: 'Accept', value: 'application/json' },
+                    { name: 'Authorization', value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfNDgyOTEwIiwicm9sZSI6ImN1c3RvbWVyIn0.k6DemoSig9a8b7c6d5e' }
+                  ]
+                },
+                response: {
+                  status: 200,
+                  headers: [{ name: 'Content-Type', value: 'application/json' }],
+                  content: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({
+                      items: [
+                        { productId: 'prod_910482', sku: 'LAP-PRO-16', price: 1499.0 },
+                        { productId: 'prod_910499', sku: 'LAP-AIR-14', price: 1099.0 }
+                      ]
+                    })
+                  }
+                }
+              },
+              {
+                pageref: 'page_2',
+                startedDateTime: '2026-12-09T10:00:05.500Z',
+                time: 165,
+                request: {
+                  method: 'POST',
+                  url: 'https://shop.demo-store.io/api/v1/cart/items',
+                  headers: [
+                    { name: 'Content-Type', value: 'application/json' },
+                    { name: 'Authorization', value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfNDgyOTEwIiwicm9sZSI6ImN1c3RvbWVyIn0.k6DemoSig9a8b7c6d5e' },
+                    { name: 'X-XSRF-TOKEN', value: 'xsrf_9f82c1a7b4e0d3f1' }
+                  ],
+                  postData: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({
+                      userId: 'usr_482910',
+                      productId: 'prod_910482',
+                      quantity: 1
+                    })
+                  }
+                },
+                response: {
+                  status: 201,
+                  headers: [{ name: 'Content-Type', value: 'application/json' }],
+                  content: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({
+                      cartId: 'cart_7c2e9f1a-5b40-4d8e-9a11-223344556677',
+                      total: 1499.0
+                    })
+                  }
+                }
+              },
+              {
+                pageref: 'page_3',
+                startedDateTime: '2026-12-09T10:00:07.800Z',
+                time: 260,
+                request: {
+                  method: 'POST',
+                  url: 'https://shop.demo-store.io/api/v1/checkout',
+                  headers: [
+                    { name: 'Content-Type', value: 'application/json' },
+                    { name: 'Authorization', value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfNDgyOTEwIiwicm9sZSI6ImN1c3RvbWVyIn0.k6DemoSig9a8b7c6d5e' },
+                    { name: 'X-XSRF-TOKEN', value: 'xsrf_9f82c1a7b4e0d3f1' }
+                  ],
+                  postData: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({
+                      cartId: 'cart_7c2e9f1a-5b40-4d8e-9a11-223344556677',
+                      shippingMethod: 'express'
+                    })
+                  }
+                },
+                response: {
+                  status: 201,
+                  headers: [{ name: 'Content-Type', value: 'application/json' }],
+                  content: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({
+                      orderId: 'ord_20261209_88412',
+                      paymentStatus: 'authorized'
+                    })
+                  }
+                }
+              },
+              {
+                pageref: 'page_3',
+                startedDateTime: '2026-12-09T10:00:09.100Z',
+                time: 95,
+                request: {
+                  method: 'GET',
+                  url: 'https://shop.demo-store.io/api/v1/orders/ord_20261209_88412?userId=usr_482910',
+                  headers: [
+                    { name: 'Accept', value: 'application/json' },
+                    { name: 'Authorization', value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfNDgyOTEwIiwicm9sZSI6ImN1c3RvbWVyIn0.k6DemoSig9a8b7c6d5e' }
+                  ]
+                },
+                response: {
+                  status: 200,
+                  headers: [{ name: 'Content-Type', value: 'application/json' }],
+                  content: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({
+                      orderId: 'ord_20261209_88412',
+                      state: 'confirmed'
+                    })
+                  }
+                }
+              }
+            ]
+          }
+        };
+      }
+
+      /* =====================================================================
+         14. EVENT LISTENERS & UI WIRING
+         ===================================================================== */
+      function initEvents() {
+        // Upload & Drag/Drop
+        const fileInput = document.getElementById('harFileInput');
+        const dropZone = document.getElementById('dropZone');
+
+        document.getElementById('btnUploadHar').addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleFileUpload(e.target.files[0]);
+            fileInput.value = '';
+          }
+        });
+
+        ['dragenter', 'dragover'].forEach(evt => {
+          dropZone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.add('dragover');
+          });
+        });
+
+        ['dragleave', 'drop'].forEach(evt => {
+          dropZone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('dragover');
+          });
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+          const files = e.dataTransfer && e.dataTransfer.files;
+          if (files && files[0]) handleFileUpload(files[0]);
+        });
+
+        document.getElementById('btnLoadSample').addEventListener('click', () => {
+          loadHarData(getSampleHar(), 'sample_ecommerce_checkout.har', true);
+          showToast('Sample multi-step HAR loaded.', 'info');
+        });
+
+        // Copy & Download
+        document.getElementById('btnCopyScript').addEventListener('click', copyScriptToClipboard);
+        document.getElementById('btnCopyInline').addEventListener('click', copyScriptToClipboard);
+        document.getElementById('btnDownloadScript').addEventListener('click', downloadScriptFile);
+        document.getElementById('btnDownloadInline').addEventListener('click', downloadScriptFile);
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tab = btn.getAttribute('data-tab');
+            state.activeTab = tab;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+            ['correlations', 'requests', 'config'].forEach(t => {
+              document.getElementById('tab-' + t).style.display = (t === tab) ? 'block' : 'none';
+            });
+          });
+        });
+
+        // Config inputs
+        const bindCfg = (id, key, type) => {
+          const el = document.getElementById(id);
+          const evt = (type === 'text' || type === 'number') ? 'input' : 'change';
+          el.addEventListener(evt, () => {
+            if (type === 'checkbox') state.config[key] = el.checked;
+            else if (type === 'number') state.config[key] = Number(el.value) || 1;
+            else state.config[key] = el.value;
+            rebuildAndRender();
+          });
+        };
+
+        bindCfg('cfgScenarioName', 'scenarioName', 'text');
+        bindCfg('cfgExecutor', 'executor', 'select');
+        bindCfg('cfgVus', 'vus', 'number');
+        bindCfg('cfgIterations', 'iterations', 'number');
+        bindCfg('cfgMaxDuration', 'maxDuration', 'text');
+        bindCfg('cfgThresholds', 'thresholds', 'select');
+        bindCfg('cfgAutoCorr', 'autoCorr', 'checkbox');
+        bindCfg('cfgBaseUrl', 'baseUrl', 'checkbox');
+        bindCfg('cfgGroups', 'groups', 'checkbox');
+        bindCfg('cfgTxTrends', 'txTrends', 'checkbox');
+        bindCfg('cfgTxOnlySummary', 'txOnlySummary', 'checkbox');
+        bindCfg('cfgChecks', 'checks', 'checkbox');
+        bindCfg('cfgCookieMode', 'cookieMode', 'select');
+        bindCfg('cfgThinkTime', 'thinkTime', 'select');
+        bindCfg('cfgSkipTls', 'skipTls', 'checkbox');
+        bindCfg('cfgFilterStatic', 'filterStatic', 'checkbox');
+        bindCfg('cfgFilterAnalytics', 'filterAnalytics', 'checkbox');
+        bindCfg('cfgFilterOptions', 'filterOptions', 'checkbox');
+
+        document.getElementById('cfgWrapLines').addEventListener('change', (e) => {
+          document.getElementById('codeViewerWrap').classList.toggle('wrap-lines', e.target.checked);
+        });
+
+        document.getElementById('outputFilename').addEventListener('input', () => {
+          rebuildAndRender();
+        });
+
+        // Delegated Correlation Events
+        document.getElementById('correlationsList').addEventListener('change', (e) => {
+          const target = e.target;
+          const idx = Number(target.getAttribute('data-idx'));
+          if (isNaN(idx) || !state.correlations[idx]) return;
+
+          if (target.getAttribute('data-action') === 'toggle-corr') {
+            const rule = state.correlations[idx];
+            rule.enabled = target.checked;
+            if (rule.isCustom) {
+              const cr = state.customCorrelations.find(c => c.id === rule.id);
+              if (cr) cr.enabled = target.checked;
+            }
+            rebuildAndRender();
+          } else if (target.getAttribute('data-action') === 'rename-var') {
+            const clean = target.value.trim().replace(/[^a-zA-Z0-9_$]/g, '');
+            if (clean && !/^\d/.test(clean)) {
+              const rule = state.correlations[idx];
+              rule.varName = clean;
+              if (rule.isCustom) {
+                const cr = state.customCorrelations.find(c => c.id === rule.id);
+                if (cr) cr.varName = clean;
+              }
+              rebuildAndRender();
+            } else {
+              showToast('Variable name must be a valid JS identifier.', 'error');
+              target.value = state.correlations[idx].varName;
+            }
+          }
+        });
+
+        document.getElementById('correlationsList').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action="del-custom"]');
+          if (!btn) return;
+          const idx = Number(btn.getAttribute('data-idx'));
+          const rule = state.correlations[idx];
+          if (rule && rule.isCustom) {
+            state.customCorrelations = state.customCorrelations.filter(c => c.id !== rule.id);
+            rebuildAndRender();
+            showToast('Custom correlation rule removed.', 'info');
+          }
+        });
+
+        // Delegated Request Events
+        document.getElementById('requestsList').addEventListener('change', (e) => {
+          const target = e.target;
+          const action = target.getAttribute('data-action');
+          const entryId = Number(target.getAttribute('data-entry-id'));
+          if (action === 'toggle-req') {
+            state.manualOverrides.set(entryId, target.checked);
+            rebuildAndRender();
+          } else if (action === 'rename-tx') {
+            const val = target.value.trim();
+            if (val) state.txNameOverrides.set(entryId, val);
+            else state.txNameOverrides.delete(entryId);
+            rebuildAndRender();
+          }
+        });
+
+        document.getElementById('reqSearchInput').addEventListener('input', (e) => {
+          state.reqSearch = e.target.value;
+          renderRequests();
+        });
+
+        document.getElementById('btnSelectAllReqs').addEventListener('click', () => {
+          state.parsedEntries.forEach(e => state.manualOverrides.set(e.id, true));
+          rebuildAndRender();
+        });
+
+        document.getElementById('btnResetReqs').addEventListener('click', () => {
+          state.manualOverrides.clear();
+          rebuildAndRender();
+          showToast('Reset to smart auto-filter.', 'info');
+        });
+
+        // Delegated Domain Events
+        document.getElementById('domainFilterList').addEventListener('change', (e) => {
+          const target = e.target;
+          if (target.getAttribute('data-action') === 'toggle-domain') {
+            const host = target.getAttribute('data-host');
+            const info = state.domains.get(host);
+            if (info) {
+              info.enabled = target.checked;
+              state.manualOverrides.clear();
+              rebuildAndRender();
+            }
+          }
+        });
+
+        // Custom Correlation Modal
+        const modal = document.getElementById('customRuleModal');
+        const closeModal = () => modal.classList.remove('open');
+
+        document.getElementById('btnAddCustomRule').addEventListener('click', () => {
+          const included = computeIncludedEntries();
+          const sel = document.getElementById('crSourceStep');
+          sel.innerHTML = included.map((e, i) =>
+            `<option value="${i}">Step ${i + 1}: ${e.method} ${escapeHtml(e.pathname.slice(0, 32))}</option>`
+          ).join('');
+          document.getElementById('crVarName').value = '';
+          document.getElementById('crExpression').value = '';
+          document.getElementById('crSampleValue').value = '';
+          modal.classList.add('open');
+        });
+
+        document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+        document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+        document.getElementById('btnSaveCustomRule').addEventListener('click', () => {
+          const varName = document.getElementById('crVarName').value.trim().replace(/[^a-zA-Z0-9_$]/g, '');
+          const sourceStep = Number(document.getElementById('crSourceStep').value) || 0;
+          const sourceType = document.getElementById('crSourceType').value;
+          const expr = document.getElementById('crExpression').value.trim();
+          const sampleVal = document.getElementById('crSampleValue').value.trim();
+
+          if (!varName || /^\d/.test(varName)) {
+            showToast('Enter a valid JS variable name.', 'error');
+            return;
+          }
+          if (!expr || !sampleVal) {
+            showToast('Provide both extractor expression and recorded value.', 'error');
+            return;
+          }
+
+          const included = computeIncludedEntries();
+          const srcEntry = included[sourceStep];
+
+          state.customCorrelations.push({
+            id: 'custom_' + Date.now(),
+            signature: 'custom|' + Date.now(),
+            isCustom: true,
+            enabled: true,
+            varName,
+            keyHint: varName,
+            sourceStep,
+            sourceEntryId: srcEntry ? srcEntry.id : -1,
+            sourceType,
+            extractorExpr: expr,
+            jsonPath: sourceType === 'json' ? expr.split('.').map(p => /^\d+$/.test(p) ? Number(p) : p) : null,
+            value: sampleVal,
+            confidence: 'Custom',
+            usages: []
+          });
+
+          closeModal();
+          rebuildAndRender();
+          showToast('Added custom correlation: vars.' + varName, 'success');
+        });
+      }
+
+      /* =====================================================================
+         15. BOOTSTRAP
+         ===================================================================== */
+      window.addEventListener('DOMContentLoaded', () => {
+        initEvents();
+        loadHarData(getSampleHar(), 'sample_ecommerce_checkout.har', true);
+      });
+    })();
+  </script>
+</body>
+</html>
