@@ -1,8 +1,34 @@
 import java.net.URL
 
+def cookieMap = [:]
+
+// 1. Grab existing cookies from JMeter's HTTP Cookie Manager (if present)
 def cm = sampler.getCookieManager()
 if (cm != null) {
-    def cookieHeader = cm.getCookieHeaderForURL(new URL("https://punchout-uat.cat.com/"))
-    vars.put("active_cookies", cookieHeader ?: "")
-    log.info("Captured active_cookies: ${cookieHeader}")
+    def cmHeader = cm.getCookieHeaderForURL(new URL("https://punchout-uat.cat.com/"))
+    if (cmHeader) {
+        cmHeader.split(";").each { pair ->
+            def parts = pair.trim().split("=", 2)
+            if (parts.length == 2) {
+                cookieMap[parts[0].trim()] = parts[1].trim()
+            }
+        }
+    }
 }
+
+// 2. Grab Set-Cookie headers directly from the HTTP sampler's response
+def resHeaders = prev.getResponseHeaders() ?: ""
+resHeaders.readLines()
+    .findAll { it.toLowerCase().startsWith("set-cookie:") }
+    .each { line ->
+        def cookiePair = line.substring(line.indexOf(":") + 1).split(";")[0].trim()
+        def parts = cookiePair.split("=", 2)
+        if (parts.length == 2) {
+            cookieMap[parts[0].trim()] = parts[1].trim()
+        }
+    }
+
+// 3. Save merged cookie string for the JSR223 Sampler
+def finalCookies = cookieMap.collect { k, v -> "${k}=${v}" }.join("; ")
+vars.put("active_cookies", finalCookies)
+log.info("Captured cookies for JSR223: ${finalCookies}")
