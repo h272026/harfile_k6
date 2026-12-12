@@ -1,0 +1,8 @@
+import java.net.URL
+
+def cm = sampler.getCookieManager()
+if (cm != null) {
+    def cookieHeader = cm.getCookieHeaderForURL(new URL("https://punchout-uat.cat.com/"))
+    vars.put("active_cookies", cookieHeader ?: "")
+    log.info("Captured active_cookies: ${cookieHeader}")
+}
